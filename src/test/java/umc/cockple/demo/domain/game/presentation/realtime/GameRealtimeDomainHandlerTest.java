@@ -20,8 +20,10 @@ import umc.cockple.demo.domain.game.realtime.GameRealtimeProtocol;
 import umc.cockple.demo.domain.game.service.command.GameCommandService;
 import umc.cockple.demo.domain.game.service.command.GameCourtCommandService;
 import umc.cockple.demo.domain.game.service.command.model.GameCreateCommand;
+import umc.cockple.demo.domain.game.service.command.model.GameDeleteCommand;
 import umc.cockple.demo.domain.game.service.command.model.GameToWaitingCommand;
 import umc.cockple.demo.domain.game.service.command.result.GameCreateResult;
+import umc.cockple.demo.domain.game.service.command.result.GameDeleteResult;
 import umc.cockple.demo.domain.game.presentation.realtime.listener.GameBoardMembersChangedEventListener;
 import umc.cockple.demo.domain.game.service.query.GameBoardMemberQueryService;
 import umc.cockple.demo.domain.game.service.query.GameBoardQueryService;
@@ -106,6 +108,7 @@ class GameRealtimeDomainHandlerTest {
             JsonNode ack = objectMapper.valueToTree(ackCaptor.getValue());
             assertThat(ack.get("gameId").asLong()).isEqualTo(50L);
             assertThat(ack.get("board").get("courtCount").asInt()).isEqualTo(2);
+            assertThat(ack.at("/board/isGameHost").booleanValue()).isTrue();
 
             // 구독자 전파는 커밋 후 비동기 리스너 몫이다.
             verifyNoInteractions(gameBoardQueryService, gameBoardBroadcaster);
@@ -152,7 +155,7 @@ class GameRealtimeDomainHandlerTest {
     class RespondAndBroadcastBoard {
 
         @Test
-        @DisplayName("MOVE_TO_WAITING은 요청자에게 BOARD_UPDATED로 응답하고, 요청 세션을 제외해 isGameHost=false 보드를 브로드캐스트한다")
+        @DisplayName("MOVE_TO_WAITING은 직접 응답에 isGameHost를 유지하고 요청 세션을 브로드캐스트에서 제외한다")
         void moveToWaitingRespondsAndBroadcastsExcludingRequester() {
             // given
             GameBoardResult board = new GameBoardResult(0L, true, 1, List.of(), List.of());
@@ -169,9 +172,34 @@ class GameRealtimeDomainHandlerTest {
             // then
             then(gameCommandService).should()
                     .moveGameToWaiting(MEMBER_ID, new GameToWaitingCommand(GAME_BOARD_ID, 50L));
-            then(responder).should().send(GameRealtimeProtocol.TYPE_BOARD_UPDATED, boardDto);
+            ArgumentCaptor<Object> response = ArgumentCaptor.forClass(Object.class);
+            then(responder).should().send(eq(GameRealtimeProtocol.TYPE_BOARD_UPDATED), response.capture());
+            assertThat(response.getValue()).isEqualTo(boardDto);
+            JsonNode json = objectMapper.valueToTree(response.getValue());
+            assertThat(json.path("isGameHost").booleanValue()).isTrue();
             then(gameBoardBroadcaster).should()
                     .broadcastBoardUpdate(GAME_BOARD_ID, 0L, boardDto, SESSION_ID);
+        }
+
+        @Test
+        @DisplayName("DELETE_GAME은 요청자의 GAME_DELETED 응답에 board.isGameHost를 유지한다")
+        void deleteGamePreservesGameHostInDirectResponse() {
+            GameBoardResult board = new GameBoardResult(1L, true, 1, List.of(), List.of());
+            GameBoardDTO.Response boardDto = new GameBoardDTO.Response(true, 1, List.of(), List.of());
+            given(gameCommandService.deleteGame(MEMBER_ID, new GameDeleteCommand(GAME_BOARD_ID, 50L, false)))
+                    .willReturn(new GameDeleteResult(50L, List.of()));
+            given(gameBoardQueryService.getBoard(MEMBER_ID, GAME_BOARD_ID)).willReturn(board);
+            given(gameBoardMapper.toResponse(board)).willReturn(boardDto);
+
+            handler.handle(context("DELETE_GAME"), objectMapper.createObjectNode()
+                    .put("gameBoardId", GAME_BOARD_ID).put("gameId", 50L), responder);
+
+            ArgumentCaptor<Object> response = ArgumentCaptor.forClass(Object.class);
+            then(responder).should().send(eq(GameRealtimeProtocol.TYPE_GAME_DELETED), response.capture());
+            JsonNode ack = objectMapper.valueToTree(response.getValue());
+            assertThat(ack.at("/board/isGameHost").booleanValue()).isTrue();
+            then(gameBoardBroadcaster).should()
+                    .broadcastBoardUpdate(GAME_BOARD_ID, 1L, boardDto, SESSION_ID);
         }
     }
 

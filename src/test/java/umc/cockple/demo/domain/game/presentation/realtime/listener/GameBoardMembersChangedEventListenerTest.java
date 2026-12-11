@@ -98,7 +98,7 @@ class GameBoardMembersChangedEventListenerTest {
         then(gameBoardQueryService).shouldHaveNoInteractions();
         then(gameBoardBroadcaster).should()
                 .broadcastMembersUpdate(GAME_BOARD_ID, membersDto, null);
-        // isGameHost는 개인화 값이므로 브로드캐스트 본문에서는 false로 내린다.
+        // 브로드캐스터가 전송 직전에 isGameHost를 제외하므로 여기서는 원본을 전달한다.
         then(gameBoardBroadcaster).should()
                 .broadcastBoardUpdate(GAME_BOARD_ID, 0L, carriedBoardDto, null);
     }
