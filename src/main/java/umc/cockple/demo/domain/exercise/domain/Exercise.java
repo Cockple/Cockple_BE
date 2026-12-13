@@ -131,6 +131,10 @@ public class Exercise extends BaseEntity {
         return participations.size() + guests.size();
     }
 
+    private boolean isOverCapacity() {
+        return getNowCapacity() > maxCapacity;
+    }
+
     public boolean isAlreadyStarted() {
         LocalDateTime exerciseDateTime = LocalDateTime.of(this.date, this.startTime);
         return exerciseDateTime.isBefore(LocalDateTime.now());
@@ -149,14 +153,18 @@ public class Exercise extends BaseEntity {
     public ExerciseParticipation addParticipation(Member member, ExerciseMemberShipStatus status) {
         ExerciseParticipation exerciseParticipation = ExerciseParticipation.create(member, this, status);
         this.participations.add(exerciseParticipation);
-        this.gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date));
+        if (!isOverCapacity()) {
+            this.gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date));
+        }
         return exerciseParticipation;
     }
 
     public void addGuest(Guest guest) {
         this.guests.add(guest);
         guest.setExercise(this);
-        this.gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest));
+        if (!isOverCapacity()) {
+            this.gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest));
+        }
     }
 
     public void removeParticipation(ExerciseParticipation exerciseParticipation) {

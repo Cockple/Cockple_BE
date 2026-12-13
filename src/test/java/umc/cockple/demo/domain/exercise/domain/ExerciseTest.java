@@ -8,6 +8,7 @@ import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.global.enums.Gender;
 import umc.cockple.demo.global.enums.Level;
 import umc.cockple.demo.support.fixture.ExerciseFixture;
+import umc.cockple.demo.support.fixture.GuestFixture;
 import umc.cockple.demo.support.fixture.MemberFixture;
 
 import java.time.LocalDate;
@@ -51,6 +52,47 @@ class ExerciseTest {
         }
     }
 
+    @Nested
+    @DisplayName("게임판 명단 반영")
+    class GameBoardRoster {
+
+        @Test
+        @DisplayName("정원 이내로 참여하면 게임판 명단에 추가된다")
+        void confirmedParticipantJoinsRoster() {
+            Exercise exercise = exerciseWithCapacity(2);
+
+            exercise.addParticipation(member(), ExerciseMemberShipStatus.PARTY_MEMBER);
+
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("정원을 초과해 참여한 대기 회원은 게임판 명단에 추가되지 않는다")
+        void waitingMemberIsExcludedFromRoster() {
+            Exercise exercise = exerciseWithCapacity(1);
+            exercise.addParticipation(member(), ExerciseMemberShipStatus.PARTY_MEMBER);
+
+            exercise.addParticipation(
+                    MemberFixture.createMember("대기자", Gender.FEMALE, Level.B, 2002L),
+                    ExerciseMemberShipStatus.PARTY_MEMBER);
+
+            assertThat(exercise.getParticipations()).hasSize(2);
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("정원을 초과해 초대된 대기 게스트는 게임판 명단에 추가되지 않는다")
+        void waitingGuestIsExcludedFromRoster() {
+            Exercise exercise = exerciseWithCapacity(1);
+            exercise.addParticipation(member(), ExerciseMemberShipStatus.PARTY_MEMBER);
+
+            exercise.addGuest(GuestFixture.createGuest(null, 2001L));
+
+            assertThat(exercise.getGuests()).hasSize(1);
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
+        }
+    }
+
     @Test
     @DisplayName("참여를 제거하면 현재 인원이 감소한다")
     void removeParticipation() {
@@ -66,6 +108,10 @@ class ExerciseTest {
 
     private Exercise exercise() {
         return ExerciseFixture.createExercise(null, LocalDate.of(2099, 12, 31));
+    }
+
+    private Exercise exerciseWithCapacity(int maxCapacity) {
+        return ExerciseFixture.createExerciseWithAddr(null, LocalDate.of(2099, 12, 31), maxCapacity);
     }
 
     private Member member() {
