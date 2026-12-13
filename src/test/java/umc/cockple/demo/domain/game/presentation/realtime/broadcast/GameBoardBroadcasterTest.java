@@ -1,11 +1,18 @@
 package umc.cockple.demo.domain.game.presentation.realtime.broadcast;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import umc.cockple.demo.domain.game.enums.CourtStatus;
 import umc.cockple.demo.domain.game.presentation.dto.GameBoardDTO;
 import umc.cockple.demo.domain.game.realtime.GameRealtimeProtocol;
 import umc.cockple.demo.domain.game.repository.redis.GameBoardSubscriber;
@@ -16,6 +23,7 @@ import umc.cockple.demo.global.realtime.publish.RealtimePublishResult;
 import java.util.List;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -36,6 +44,32 @@ class GameBoardBroadcasterTest {
     private static final GameBoardDTO.Response BOARD_DATA =
             new GameBoardDTO.Response(true, 0, List.of(), List.of());
     private static final Object MEMBERS_DATA = new Object();
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("BOARD_UPDATED 브로드캐스트 JSON은 진행자 여부와 관계없이 isGameHost만 제외한다")
+    void omitsGameHostFromBroadcast(boolean isGameHost) {
+        GameBoardDTO.Response board = new GameBoardDTO.Response(isGameHost, 1,
+                List.of(new GameBoardDTO.CourtInfo(10L, 1, "1번 코트", CourtStatus.EMPTY, null)),
+                List.of(new GameBoardDTO.WaitingInfo(50L, 1, List.of())));
+        given(subscriptionStore.getSubscribers(BOARD_ID))
+                .willReturn(Set.of(new GameBoardSubscriber(20L, "session-b")));
+        given(realtimeMessagePublisher.publishToSession(any(), any(), any(), any(), any()))
+                .willReturn(new RealtimePublishResult(1, 1));
+
+        gameBoardBroadcaster.broadcastBoardUpdate(BOARD_ID, 0L, board, null);
+
+        ArgumentCaptor<Object> data = ArgumentCaptor.forClass(Object.class);
+        then(realtimeMessagePublisher).should().publishToSession(
+                eq(20L), eq("session-b"), eq(GameRealtimeProtocol.DOMAIN),
+                eq(GameRealtimeProtocol.TYPE_BOARD_UPDATED), data.capture());
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode broadcast = mapper.valueToTree(data.getValue());
+        ObjectNode expected = mapper.valueToTree(board);
+        expected.remove("isGameHost");
+        assertThat(broadcast.has("isGameHost")).isFalse();
+        assertThat(broadcast).isEqualTo(expected);
+    }
 
     @Test
     @DisplayName("변경을 일으킨 세션은 제외하고, 나머지 구독 세션 각각에 세션 단위로 발행한다")

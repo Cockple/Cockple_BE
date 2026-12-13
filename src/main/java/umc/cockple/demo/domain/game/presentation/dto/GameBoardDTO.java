@@ -13,9 +13,16 @@ public class GameBoardDTO {
             List<CourtInfo> courts,
             List<WaitingInfo> waitings
     ) {
-        public Response forBroadcast() {
-            return new Response(false, courtCount, courts, waitings);
+        public BroadcastResponse forBroadcast() {
+            return new BroadcastResponse(courtCount, courts, waitings);
         }
+    }
+
+    public record BroadcastResponse(
+            int courtCount,
+            List<CourtInfo> courts,
+            List<WaitingInfo> waitings
+    ) {
     }
 
     public record CourtInfo(
