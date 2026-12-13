@@ -84,7 +84,7 @@ class ExerciseWaitingPromotionServiceTest {
         } else {
             exercise.removeParticipation(confirmed);
         }
-        candidate.ifPresent(promoted -> service.notifyPromoted(exercise, promoted));
+        candidate.ifPresent(promoted -> service.promote(exercise, promoted));
 
         verify(positionCalculator, times(1)).sortByJoinedAt(anyList(), any());
         if (cancelWaitingGuest) {

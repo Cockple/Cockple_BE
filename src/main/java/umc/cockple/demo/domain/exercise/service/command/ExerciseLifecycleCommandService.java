@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import umc.cockple.demo.domain.exercise.domain.Exercise;
 import umc.cockple.demo.domain.exercise.events.ExerciseDeletedEvent;
 import umc.cockple.demo.domain.exercise.events.ExerciseUpdatedEvent;
-import umc.cockple.demo.domain.game.events.GameBoardMembersChangedEvent;
 import umc.cockple.demo.domain.exercise.repository.ExerciseRepository;
 import umc.cockple.demo.domain.exercise.service.ExerciseValidator;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService;
@@ -21,6 +20,7 @@ import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCreateRes
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseDeleteResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseUpdateResult;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
+import umc.cockple.demo.domain.game.events.GameBoardMembersChangedEvent;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberLookupService;
 import umc.cockple.demo.domain.party.domain.Party;
@@ -114,6 +114,7 @@ public class ExerciseLifecycleCommandService {
 
         exerciseRepository.flush();
 
+        // 취소 경로는 취소 자체로 명단이 바뀌어 항상 발행하지만, 정원 증가는 승격자가 있을 때만 명단이 바뀐다.
         if (waitingPromotionService.promoteNewlyConfirmed(exercise, previouslyWaiting)) {
             eventPublisher.publishEvent(GameBoardMembersChangedEvent.membersOnly(
                     exercise.getGameBoard().getId(), memberId));

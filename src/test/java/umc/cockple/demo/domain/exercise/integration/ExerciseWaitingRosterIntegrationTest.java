@@ -216,6 +216,19 @@ class ExerciseWaitingRosterIntegrationTest extends IntegrationTestBase {
         assertThat(guestRepository.existsById(guest.guestId())).isFalse();
     }
 
+    @Test
+    @DisplayName("대기자가 없는 상태에서 정원을 늘려도 명단은 그대로다")
+    void capacityIncreaseWithoutWaiting_keepsRoster() {
+        join(first);
+
+        lifecycleCommandService.updateExercise(
+                exercise.getId(), manager.getId(),
+                ExerciseUpdateCommand.builder().maxCapacity(3).build(), null);
+
+        assertThat(rosterMemberIds()).containsExactly(first.getId());
+        assertThat(rosterGuestIds()).isEmpty();
+    }
+
     private void join(Member member) {
         participationCommandService.joinExercise(exercise.getId(), member.getId());
     }

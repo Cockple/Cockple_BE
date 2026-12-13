@@ -3,6 +3,7 @@ package umc.cockple.demo.domain.exercise.domain;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import umc.cockple.demo.domain.exercise.enums.ExerciseMemberShipStatus;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.global.enums.Gender;
@@ -91,6 +92,50 @@ class ExerciseTest {
             assertThat(exercise.getGuests()).hasSize(1);
             assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
         }
+
+        @Test
+        @DisplayName("승격된 대기 회원은 명단에 추가되고 다시 승격해도 중복 추가되지 않는다")
+        void admitWaitingMemberIsIdempotent() {
+            Exercise exercise = exerciseWithCapacity(1);
+            exercise.addParticipation(memberWithId(10L), ExerciseMemberShipStatus.PARTY_MEMBER);
+            Member waiting = MemberFixture.createMember("대기자", Gender.FEMALE, Level.B, 2002L);
+            ReflectionTestUtils.setField(waiting, "id", 11L);
+            exercise.addParticipation(waiting, ExerciseMemberShipStatus.PARTY_MEMBER);
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
+
+            exercise.admitMemberToGameBoard(11L);
+            exercise.admitMemberToGameBoard(11L);
+
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("승격된 대기 게스트는 명단에 추가되고 다시 승격해도 중복 추가되지 않는다")
+        void admitWaitingGuestIsIdempotent() {
+            Exercise exercise = exerciseWithCapacity(1);
+            exercise.addParticipation(member(), ExerciseMemberShipStatus.PARTY_MEMBER);
+            Guest waiting = GuestFixture.createGuest(null, 2001L);
+            ReflectionTestUtils.setField(waiting, "id", 21L);
+            exercise.addGuest(waiting);
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
+
+            exercise.admitGuestToGameBoard(21L);
+            exercise.admitGuestToGameBoard(21L);
+
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("참여자에 없는 대상을 승격하려 해도 명단은 변하지 않는다")
+        void admitUnknownParticipantDoesNothing() {
+            Exercise exercise = exerciseWithCapacity(1);
+            exercise.addParticipation(memberWithId(10L), ExerciseMemberShipStatus.PARTY_MEMBER);
+
+            exercise.admitMemberToGameBoard(999L);
+            exercise.admitGuestToGameBoard(999L);
+
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
+        }
     }
 
     @Test
@@ -112,6 +157,12 @@ class ExerciseTest {
 
     private Exercise exerciseWithCapacity(int maxCapacity) {
         return ExerciseFixture.createExerciseWithAddr(null, LocalDate.of(2099, 12, 31), maxCapacity);
+    }
+
+    private Member memberWithId(Long id) {
+        Member member = member();
+        ReflectionTestUtils.setField(member, "id", id);
+        return member;
     }
 
     private Member member() {

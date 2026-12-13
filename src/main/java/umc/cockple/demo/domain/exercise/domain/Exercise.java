@@ -131,7 +131,7 @@ public class Exercise extends BaseEntity {
         return participations.size() + guests.size();
     }
 
-    private boolean isOverCapacity() {
+    public boolean isOverCapacity() {
         return getNowCapacity() > maxCapacity;
     }
 

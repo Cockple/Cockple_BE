@@ -23,7 +23,7 @@ public class ExerciseWaitingPromotionService {
     private final ApplicationEventPublisher eventPublisher;
 
     public Set<ParticipantKey> findWaitingParticipants(Exercise exercise) {
-        if (exercise.getNowCapacity() <= exercise.getMaxCapacity()) {
+        if (!exercise.isOverCapacity()) {
             return Set.of();
         }
         return sortedParticipants(exercise).stream()
@@ -33,7 +33,7 @@ public class ExerciseWaitingPromotionService {
     }
 
     public Optional<PromotionCandidate> findPromotionCandidate(Exercise exercise, ParticipantKey cancelledParticipant) {
-        if (exercise.getNowCapacity() <= exercise.getMaxCapacity()) {
+        if (!exercise.isOverCapacity()) {
             return Optional.empty();
         }
 
@@ -55,7 +55,7 @@ public class ExerciseWaitingPromotionService {
         notifyPromoted(exercise, candidate);
     }
 
-    public void admitToGameBoard(Exercise exercise, ParticipantKey key) {
+    private void admitToGameBoard(Exercise exercise, ParticipantKey key) {
         if (key.guest()) {
             exercise.admitGuestToGameBoard(key.id());
             return;
@@ -80,7 +80,7 @@ public class ExerciseWaitingPromotionService {
                 .toList();
     }
 
-    public void notifyPromoted(Exercise exercise, PromotionCandidate candidate) {
+    private void notifyPromoted(Exercise exercise, PromotionCandidate candidate) {
         Party party = exercise.getParty();
         eventPublisher.publishEvent(ExerciseAttendanceChangedEvent.changed(
                 exercise.getId(), party.getId(), party.getPartyName(),
