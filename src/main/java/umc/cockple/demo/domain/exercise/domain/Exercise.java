@@ -167,6 +167,23 @@ public class Exercise extends BaseEntity {
         }
     }
 
+    public void admitMemberToGameBoard(Long memberId) {
+        participations.stream()
+                .map(ExerciseParticipation::getMember)
+                .filter(member -> member.getId().equals(memberId))
+                .filter(member -> !gameBoard.hasGameBoardMember(member))
+                .findFirst()
+                .ifPresent(member -> gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date)));
+    }
+
+    public void admitGuestToGameBoard(Long guestId) {
+        guests.stream()
+                .filter(guest -> guest.getId().equals(guestId))
+                .filter(guest -> !gameBoard.hasGameBoardMember(guest))
+                .findFirst()
+                .ifPresent(guest -> gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest)));
+    }
+
     public void removeParticipation(ExerciseParticipation exerciseParticipation) {
         this.participations.remove(exerciseParticipation);
         this.gameBoard.removeGameBoardMember(exerciseParticipation.getMember());

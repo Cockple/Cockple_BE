@@ -50,15 +50,34 @@ public class ExerciseWaitingPromotionService {
                 firstWaiting.key(), firstWaiting.recipientMemberId(), firstWaiting.guestName()));
     }
 
-    public void notifyNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
-        if (previouslyWaiting.isEmpty()) {
+    public void promote(Exercise exercise, PromotionCandidate candidate) {
+        admitToGameBoard(exercise, candidate.key());
+        notifyPromoted(exercise, candidate);
+    }
+
+    public void admitToGameBoard(Exercise exercise, ParticipantKey key) {
+        if (key.guest()) {
+            exercise.admitGuestToGameBoard(key.id());
             return;
         }
-        sortedParticipants(exercise).stream()
+        exercise.admitMemberToGameBoard(key.id());
+    }
+
+    public boolean promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
+        List<Participant> newlyConfirmed = findNewlyConfirmed(exercise, previouslyWaiting);
+        newlyConfirmed.forEach(participant -> promote(exercise, new PromotionCandidate(
+                participant.key(), participant.recipientMemberId(), participant.guestName())));
+        return !newlyConfirmed.isEmpty();
+    }
+
+    private List<Participant> findNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
+        if (previouslyWaiting.isEmpty()) {
+            return List.of();
+        }
+        return sortedParticipants(exercise).stream()
                 .limit(exercise.getMaxCapacity())
                 .filter(participant -> previouslyWaiting.contains(participant.key()))
-                .forEach(participant -> notifyPromoted(exercise, new PromotionCandidate(
-                        participant.key(), participant.recipientMemberId(), participant.guestName())));
+                .toList();
     }
 
     public void notifyPromoted(Exercise exercise, PromotionCandidate candidate) {

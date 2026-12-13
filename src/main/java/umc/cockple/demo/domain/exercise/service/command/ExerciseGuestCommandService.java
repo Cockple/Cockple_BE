@@ -76,7 +76,7 @@ public class ExerciseGuestCommandService {
                 exercise, new ParticipantKey(true, guestId));
         exercise.removeGuest(guest);
         guestRepository.delete(guest);
-        promotionCandidate.ifPresent(candidate -> waitingPromotionService.notifyPromoted(exercise, candidate));
+        promotionCandidate.ifPresent(candidate -> waitingPromotionService.promote(exercise, candidate));
         publishGameBoardMembersChanged(exercise, memberId);
 
         log.info("게스트 초대 취소 완료 - exerciseId: {}, guestId: {}, memberId: {}",

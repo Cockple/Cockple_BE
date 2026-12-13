@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import umc.cockple.demo.domain.exercise.domain.Exercise;
 import umc.cockple.demo.domain.exercise.events.ExerciseDeletedEvent;
 import umc.cockple.demo.domain.exercise.events.ExerciseUpdatedEvent;
+import umc.cockple.demo.domain.game.events.GameBoardMembersChangedEvent;
 import umc.cockple.demo.domain.exercise.repository.ExerciseRepository;
 import umc.cockple.demo.domain.exercise.service.ExerciseValidator;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService;
@@ -113,7 +114,10 @@ public class ExerciseLifecycleCommandService {
 
         exerciseRepository.flush();
 
-        waitingPromotionService.notifyNewlyConfirmed(exercise, previouslyWaiting);
+        if (waitingPromotionService.promoteNewlyConfirmed(exercise, previouslyWaiting)) {
+            eventPublisher.publishEvent(GameBoardMembersChangedEvent.membersOnly(
+                    exercise.getGameBoard().getId(), memberId));
+        }
 
         Party party = exercise.getParty();
         eventPublisher.publishEvent(ExerciseUpdatedEvent.updated(
