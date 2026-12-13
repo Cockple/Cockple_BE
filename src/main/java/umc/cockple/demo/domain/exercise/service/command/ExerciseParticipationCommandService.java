@@ -70,9 +70,7 @@ public class ExerciseParticipationCommandService {
         exerciseValidator.validateJoinExercise(exercise, member);
 
         boolean isPartyMember = memberPartyLookupService.isPartyMember(exercise.getParty(), member);
-        ExerciseMemberShipStatus membershipStatus = isPartyMember
-                ? ExerciseMemberShipStatus.PARTY_MEMBER
-                : ExerciseMemberShipStatus.EXTERNAL_PARTICIPANT;
+        ExerciseMemberShipStatus membershipStatus = ExerciseMemberShipStatus.ofParticipant(isPartyMember);
         ExerciseParticipation exerciseParticipation = exercise.addParticipation(member, membershipStatus);
 
         ExerciseParticipation savedExerciseParticipation = saveParticipation(exerciseParticipation);
