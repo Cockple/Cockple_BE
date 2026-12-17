@@ -45,9 +45,7 @@ public class ExerciseWaitingPromotionService {
             return Optional.empty();
         }
 
-        Participant firstWaiting = participants.get(exercise.getMaxCapacity());
-        return Optional.of(new PromotionCandidate(
-                firstWaiting.key(), firstWaiting.recipientMemberId(), firstWaiting.guestName()));
+        return Optional.of(participants.get(exercise.getMaxCapacity()).toCandidate());
     }
 
     public void promote(Exercise exercise, PromotionCandidate candidate) {
@@ -57,8 +55,7 @@ public class ExerciseWaitingPromotionService {
 
     public boolean promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
         List<Participant> newlyConfirmed = findNewlyConfirmed(exercise, previouslyWaiting);
-        newlyConfirmed.forEach(participant -> promote(exercise, new PromotionCandidate(
-                participant.key(), participant.recipientMemberId(), participant.guestName())));
+        newlyConfirmed.forEach(participant -> promote(exercise, participant.toCandidate()));
         return !newlyConfirmed.isEmpty();
     }
 
@@ -110,5 +107,9 @@ public class ExerciseWaitingPromotionService {
             Long recipientMemberId,
             String guestName,
             LocalDateTime joinedAt
-    ) {}
+    ) {
+        PromotionCandidate toCandidate() {
+            return new PromotionCandidate(key, recipientMemberId, guestName);
+        }
+    }
 }
