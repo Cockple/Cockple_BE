@@ -19,7 +19,6 @@ import umc.cockple.demo.domain.exercise.service.command.model.ExerciseUpdateComm
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCreateResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseDeleteResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseUpdateResult;
-import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberLookupService;
@@ -40,7 +39,6 @@ public class ExerciseLifecycleCommandService {
     private final MemberLookupService memberLookupService;
     private final PartyLookupService partyLookupService;
     private final ApplicationEventPublisher eventPublisher;
-    private final GameBoardRosterEventPublisher rosterEventPublisher;
 
     private final ExerciseValidator exerciseValidator;
     private final ExerciseWaitingPromotionService waitingPromotionService;
@@ -115,10 +113,7 @@ public class ExerciseLifecycleCommandService {
 
         exerciseRepository.flush();
 
-        // 취소 경로는 취소 자체로 명단이 바뀌어 항상 발행하지만, 정원 증가는 승격자가 있을 때만 명단이 바뀐다.
-        if (!waitingPromotionService.promoteNewlyConfirmed(exercise, previouslyWaiting).isEmpty()) {
-            rosterEventPublisher.publishMembersChanged(exercise, memberId);
-        }
+        waitingPromotionService.promoteNewlyConfirmed(exercise, previouslyWaiting, memberId);
 
         Party party = exercise.getParty();
         eventPublisher.publishEvent(ExerciseUpdatedEvent.updated(

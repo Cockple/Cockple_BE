@@ -8,6 +8,7 @@ import umc.cockple.demo.domain.exercise.domain.Exercise;
 import umc.cockple.demo.domain.exercise.events.ExerciseAttendanceChangedEvent;
 import umc.cockple.demo.domain.party.domain.Party;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ public class ExerciseWaitingPromotionService {
 
     private final ExerciseParticipantPositionCalculator positionCalculator;
     private final ApplicationEventPublisher eventPublisher;
+    private final GameBoardRosterEventPublisher rosterEventPublisher;
 
     public Set<ParticipantKey> findWaitingParticipants(Exercise exercise) {
         if (!exercise.isOverCapacity()) {
@@ -51,41 +53,49 @@ public class ExerciseWaitingPromotionService {
     }
 
     /**
-     * 대기자 한 명을 확정으로 승격한다. 게임판 명단 추가와 승격 알림 발행까지만 담당한다.
-     * 명단 변경 이벤트({@code GameBoardMembersChangedEvent})는 발행하지 않으며 호출 측이 발행한다.
-     * 취소 경로는 취소 자체로 명단이 바뀌므로 승격 여부와 무관하게 항상 발행해야 한다.
+     * 참여 취소 뒤의 후속 처리를 한다. 승격 대상이 있으면 게임판 명단에 추가하고 승격 알림을 발행한다.
+     * 취소 자체로 명단이 바뀌었으므로, 승격 대상이 없어도 명단 변경 이벤트는 항상 발행한다.
      */
-    public void promote(Exercise exercise, PromotionCandidate candidate) {
-        admitToGameBoard(exercise, candidate.key());
-        notifyPromoted(exercise, candidate);
+    public void settleCancellation(Exercise exercise, Optional<PromotionCandidate> candidate, Long actorMemberId) {
+        candidate.ifPresent(promotionCandidate -> promote(exercise, promotionCandidate));
+        rosterEventPublisher.publishMembersChanged(exercise, actorMemberId);
     }
 
     /**
-     * 정원 증가로 새로 확정된 대기자를 모두 승격하고, 승격된 대상 목록을 반환한다.
-     * {@link #promote}와 마찬가지로 명단 변경 이벤트는 발행하지 않는다.
-     * 호출 측은 반환 목록이 비어 있지 않을 때만 명단 변경 이벤트를 발행하면 된다.
+     * 정원 증가로 새로 확정된 대기자를 모두 승격한다.
+     * 정원 증가만으로는 명단이 바뀌지 않으므로, 승격된 대기자가 있을 때만 명단 변경 이벤트를 발행한다.
      */
-    public List<PromotionCandidate> promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
+    public void promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting, Long actorMemberId) {
         List<PromotionCandidate> promoted = findNewlyConfirmed(exercise, previouslyWaiting).stream()
                 .map(Participant::toCandidate)
                 .toList();
         promoted.forEach(candidate -> promote(exercise, candidate));
-        return promoted;
+        if (!promoted.isEmpty()) {
+            rosterEventPublisher.publishMembersChanged(exercise, actorMemberId);
+        }
     }
 
     public record ParticipantKey(boolean guest, Long id) {}
 
     public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
 
-    private void admitToGameBoard(Exercise exercise, ParticipantKey key) {
+    private void promote(Exercise exercise, PromotionCandidate candidate) {
+        if (!admitToGameBoard(exercise, candidate.key())) {
+            return;
+        }
+        notifyPromoted(exercise, candidate);
+    }
+
+    private boolean admitToGameBoard(Exercise exercise, ParticipantKey key) {
         boolean found = key.guest()
                 ? exercise.admitGuestToGameBoard(key.id())
                 : exercise.admitMemberToGameBoard(key.id());
         if (!found) {
-            // 취소 트랜잭션까지 롤백되지 않도록 예외 대신 경고만 남긴다.
-            log.warn("승격 대상이 운동 참여자에 없어 게임판 명단에 추가하지 못했습니다 - exerciseId: {}, guest: {}, participantId: {}",
+            // 취소 트랜잭션까지 롤백되지 않도록 예외 대신 경고만 남기고, 명단에 없는 대상에게는 승격 알림도 보내지 않는다.
+            log.warn("승격 대상이 운동 참여자에 없어 명단 추가와 승격 알림을 건너뜁니다 - exerciseId: {}, guest: {}, participantId: {}",
                     exercise.getId(), key.guest(), key.id());
         }
+        return found;
     }
 
     private List<Participant> findNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {

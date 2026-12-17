@@ -90,7 +90,8 @@ class ExerciseGuestCommandServiceTest {
                 new ExerciseGameAssignmentValidator(gamePlayerRepository),
                 new ExerciseWaitingPromotionService(
                         new ExerciseParticipantPositionCalculator(),
-                        eventPublisher));
+                        eventPublisher,
+                        new GameBoardRosterEventPublisher(eventPublisher)));
 
         manager = MemberFixture.createMember("모임장", Gender.MALE, Level.A, 1001L);
         ReflectionTestUtils.setField(manager, "id", 1L);

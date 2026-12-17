@@ -75,8 +75,7 @@ public class ExerciseGuestCommandService {
                 exercise, new ParticipantKey(true, guestId));
         exercise.removeGuest(guest);
         guestRepository.delete(guest);
-        promotionCandidate.ifPresent(candidate -> waitingPromotionService.promote(exercise, candidate));
-        rosterEventPublisher.publishMembersChanged(exercise, memberId);
+        waitingPromotionService.settleCancellation(exercise, promotionCandidate, memberId);
 
         log.info("게스트 초대 취소 완료 - exerciseId: {}, guestId: {}, memberId: {}",
                 exercise.getId(), guest.getId(), member.getId());

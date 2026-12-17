@@ -20,6 +20,7 @@ import umc.cockple.demo.domain.exercise.events.ExerciseAttendanceChangedEvent;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.ParticipantKey;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.PromotionCandidate;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.party.domain.Party;
 import umc.cockple.demo.global.enums.Gender;
@@ -42,8 +43,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @ExtendWith(MockitoExtension.class)
 class ExerciseWaitingPromotionServiceTest {
 
+    private static final Long ACTOR_MEMBER_ID = 1L;
+
     @Spy private ExerciseParticipantPositionCalculator positionCalculator = new ExerciseParticipantPositionCalculator();
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private GameBoardRosterEventPublisher rosterEventPublisher;
     @InjectMocks private ExerciseWaitingPromotionService service;
 
     private Exercise exercise;
@@ -84,9 +88,10 @@ class ExerciseWaitingPromotionServiceTest {
         } else {
             exercise.removeParticipation(confirmed);
         }
-        candidate.ifPresent(promoted -> service.promote(exercise, promoted));
+        service.settleCancellation(exercise, candidate, ACTOR_MEMBER_ID);
 
         verify(positionCalculator, times(1)).sortByJoinedAt(anyList(), any());
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
         if (cancelWaitingGuest) {
             assertThat(candidate).isEmpty();
             verifyNoInteractions(eventPublisher);

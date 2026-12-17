@@ -86,9 +86,11 @@ class ExerciseLifecycleCommandServiceTest {
                 memberLookupService,
                 partyLookupService,
                 eventPublisher,
-                new GameBoardRosterEventPublisher(eventPublisher),
                 exerciseValidator,
-                new ExerciseWaitingPromotionService(new ExerciseParticipantPositionCalculator(), eventPublisher));
+                new ExerciseWaitingPromotionService(
+                        new ExerciseParticipantPositionCalculator(),
+                        eventPublisher,
+                        new GameBoardRosterEventPublisher(eventPublisher)));
 
         manager = MemberFixture.createMember("모임장", Gender.MALE, Level.A, 1001L);
         ReflectionTestUtils.setField(manager, "id", 1L);

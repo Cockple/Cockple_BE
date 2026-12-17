@@ -136,8 +136,7 @@ public class ExerciseParticipationCommandService {
         exercise.removeParticipation(exerciseParticipation);
 
         exerciseParticipationRepository.delete(exerciseParticipation);
-        promotionCandidate.ifPresent(candidate -> waitingPromotionService.promote(exercise, candidate));
-        rosterEventPublisher.publishMembersChanged(exercise, memberId);
+        waitingPromotionService.settleCancellation(exercise, promotionCandidate, memberId);
 
         log.info("운동 참여 취소 완료 - exerciseId: {}, memberId: {}, 현재 참여자 수: {}",
                 exercise.getId(), member.getId(), exercise.getNowCapacity());
@@ -158,8 +157,7 @@ public class ExerciseParticipationCommandService {
         Optional<PromotionCandidate> promotionCandidate = waitingPromotionService.findPromotionCandidate(
                 exercise, new ParticipantKey(command.guest(), participantId));
         ExerciseCancelResult result = executeParticipantCancellation(exercise, participantId, command);
-        promotionCandidate.ifPresent(candidate -> waitingPromotionService.promote(exercise, candidate));
-        rosterEventPublisher.publishMembersChanged(exercise, managerId);
+        waitingPromotionService.settleCancellation(exercise, promotionCandidate, managerId);
 
         log.info("매니저에 의한 운동 참여 취소 완료 - exerciseId: {}, participantId: {}, 현재 참여자 수: {}",
                 exercise.getId(), participantId, exercise.getNowCapacity());
