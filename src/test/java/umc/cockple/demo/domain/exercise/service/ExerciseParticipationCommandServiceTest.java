@@ -29,6 +29,7 @@ import umc.cockple.demo.domain.exercise.service.command.ExerciseParticipationCom
 import umc.cockple.demo.domain.exercise.service.command.model.ExerciseCancelByManagerCommand;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCancelResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseJoinResult;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseParticipationReader;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
@@ -98,11 +99,13 @@ class ExerciseParticipationCommandServiceTest {
                 memberLookupService,
                 memberPartyLookupService,
                 eventPublisher,
+                new GameBoardRosterEventPublisher(eventPublisher),
                 exerciseValidator,
                 new ExerciseGameAssignmentValidator(gamePlayerRepository),
                 new ExerciseWaitingPromotionService(
                         new ExerciseParticipantPositionCalculator(),
-                        eventPublisher));
+                        eventPublisher,
+                        new GameBoardRosterEventPublisher(eventPublisher)));
 
         manager = MemberFixture.createMember("모임장", Gender.MALE, Level.A, 1001L);
         ReflectionTestUtils.setField(manager, "id", 1L);

@@ -69,6 +69,16 @@ public class GameBoard extends BaseEntity {
         gameBoardMember.setGameBoard(this);
     }
 
+    public boolean hasGameBoardMember(Member member) {
+        return gameBoardMembers.stream()
+                .anyMatch(gameBoardMember -> gameBoardMember.originatesFrom(member));
+    }
+
+    public boolean hasGameBoardMember(Guest guest) {
+        return gameBoardMembers.stream()
+                .anyMatch(gameBoardMember -> gameBoardMember.originatesFrom(guest));
+    }
+
     public void removeGameBoardMember(Member member) {
         removeGameBoardMember(gameBoardMembers.stream()
                 .filter(gameBoardMember -> gameBoardMember.originatesFrom(member))

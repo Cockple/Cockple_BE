@@ -113,7 +113,7 @@ public class ExerciseLifecycleCommandService {
 
         exerciseRepository.flush();
 
-        waitingPromotionService.notifyNewlyConfirmed(exercise, previouslyWaiting);
+        waitingPromotionService.promoteNewlyConfirmed(exercise, previouslyWaiting, memberId);
 
         Party party = exercise.getParty();
         eventPublisher.publishEvent(ExerciseUpdatedEvent.updated(

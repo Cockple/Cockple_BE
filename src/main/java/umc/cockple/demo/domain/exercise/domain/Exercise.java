@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Entity
 @Builder
@@ -131,6 +132,10 @@ public class Exercise extends BaseEntity {
         return participations.size() + guests.size();
     }
 
+    public boolean isOverCapacity() {
+        return getNowCapacity() > maxCapacity;
+    }
+
     public boolean isAlreadyStarted() {
         LocalDateTime exerciseDateTime = LocalDateTime.of(this.date, this.startTime);
         return exerciseDateTime.isBefore(LocalDateTime.now());
@@ -149,14 +154,62 @@ public class Exercise extends BaseEntity {
     public ExerciseParticipation addParticipation(Member member, ExerciseMemberShipStatus status) {
         ExerciseParticipation exerciseParticipation = ExerciseParticipation.create(member, this, status);
         this.participations.add(exerciseParticipation);
-        this.gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date));
+        // 신규 가입자는 항상 가장 늦게 들어오므로, 가입 직후 인원이 정원을 넘으면 곧 대기자다.
+        // 승격 서비스가 createdAt 순서로 판정하는 결과와 이 전제로 일치한다.
+        if (!isOverCapacity()) {
+            admitToGameBoard(member);
+        }
         return exerciseParticipation;
     }
 
     public void addGuest(Guest guest) {
         this.guests.add(guest);
         guest.setExercise(this);
-        this.gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest));
+        // addParticipation과 같은 전제로, 가입 직후 인원이 정원을 넘으면 대기 게스트로 본다.
+        if (!isOverCapacity()) {
+            admitToGameBoard(guest);
+        }
+    }
+
+    /**
+     * 승격된 참여 회원을 게임판 명단에 추가한다. 이미 명단에 있으면 다시 추가하지 않는다.
+     *
+     * @return 명단에 새로 추가했는지가 아니라, 해당 회원이 이 운동의 참여자인지 여부.
+     *         참여자가 아니면 false를 반환하고 명단은 바뀌지 않는다.
+     */
+    public boolean admitMemberToGameBoard(Long memberId) {
+        Optional<Member> participant = participations.stream()
+                .map(ExerciseParticipation::getMember)
+                .filter(member -> member.getId().equals(memberId))
+                .findFirst();
+        participant.ifPresent(this::admitToGameBoard);
+        return participant.isPresent();
+    }
+
+    /**
+     * 승격된 게스트를 게임판 명단에 추가한다. 이미 명단에 있으면 다시 추가하지 않는다.
+     *
+     * @return 명단에 새로 추가했는지가 아니라, 해당 게스트가 이 운동의 게스트인지 여부.
+     *         게스트가 아니면 false를 반환하고 명단은 바뀌지 않는다.
+     */
+    public boolean admitGuestToGameBoard(Long guestId) {
+        Optional<Guest> participant = guests.stream()
+                .filter(guest -> guest.getId().equals(guestId))
+                .findFirst();
+        participant.ifPresent(this::admitToGameBoard);
+        return participant.isPresent();
+    }
+
+    private void admitToGameBoard(Member member) {
+        if (!gameBoard.hasGameBoardMember(member)) {
+            gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date));
+        }
+    }
+
+    private void admitToGameBoard(Guest guest) {
+        if (!gameBoard.hasGameBoardMember(guest)) {
+            gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest));
+        }
     }
 
     public void removeParticipation(ExerciseParticipation exerciseParticipation) {

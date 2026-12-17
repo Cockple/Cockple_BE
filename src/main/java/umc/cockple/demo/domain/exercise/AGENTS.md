@@ -13,6 +13,7 @@ Exercise is the densest feature slice: scheduling, guests, participation, waitin
 | DTO mapping | `presentation/mapper/{command,query}/` | use-case-specific request/response boundary mappers |
 | HTTP surface | `presentation/controller/` | split by exercise use case; see ownership map below |
 | Query result assembly | `service/support/assembler/` | domain entities to service result models |
+| Roster event publishing | `service/support/publisher/` | game board roster change events shared by exercise command services |
 | Error rules | `exception/ExerciseErrorCode.java` | started/past-time/permission constraints |
 | Integration coverage | `src/test/java/umc/cockple/demo/domain/exercise/` | biggest test package in repo |
 
