@@ -68,6 +68,20 @@ class ExerciseTest {
         }
 
         @Test
+        @DisplayName("정원과 같은 인원까지는 명단에 추가되고 정원을 하나 넘는 가입부터 추가되지 않는다")
+        void rosterAcceptsUpToCapacityOnly() {
+            Exercise exercise = exerciseWithCapacity(2);
+            exercise.addParticipation(memberWithId(10L), ExerciseMemberShipStatus.PARTY_MEMBER);
+            exercise.addParticipation(memberWithId(11L), ExerciseMemberShipStatus.PARTY_MEMBER);
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(2);
+
+            exercise.addParticipation(memberWithId(12L), ExerciseMemberShipStatus.PARTY_MEMBER);
+
+            assertThat(exercise.getParticipations()).hasSize(3);
+            assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(2);
+        }
+
+        @Test
         @DisplayName("정원을 초과해 참여한 대기 회원은 게임판 명단에 추가되지 않는다")
         void waitingMemberIsExcludedFromRoster() {
             Exercise exercise = exerciseWithCapacity(1);

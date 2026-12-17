@@ -2,6 +2,7 @@ package umc.cockple.demo.domain.exercise.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -32,8 +33,10 @@ import umc.cockple.demo.support.fixture.PartyFixture;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.times;
@@ -101,5 +104,43 @@ class ExerciseWaitingPromotionServiceTest {
             assertThat(captor.getValue().recipientMemberIds()).containsExactly(99L);
             assertThat(captor.getValue().guestName()).isEqualTo("첫 대기 게스트");
         }
+    }
+
+    @Test
+    @DisplayName("정원 증가로 새로 확정된 대기자는 명단에 추가하고 알림과 명단 변경 이벤트를 발행한다")
+    void promoteNewlyConfirmedAdmitsAndPublishes() {
+        Set<ParticipantKey> previouslyWaiting = service.findWaitingParticipants(exercise);
+        ReflectionTestUtils.setField(exercise, "maxCapacity", 2);
+        int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
+
+        service.promoteNewlyConfirmed(exercise, previouslyWaiting, ACTOR_MEMBER_ID);
+
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore + 1);
+        ArgumentCaptor<ExerciseAttendanceChangedEvent> captor = ArgumentCaptor.forClass(ExerciseAttendanceChangedEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().recipientMemberIds()).containsExactly(99L);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("새로 확정된 대기자가 없으면 알림과 명단 변경 이벤트를 모두 발행하지 않는다")
+    void promoteNewlyConfirmedWithoutPromotionPublishesNothing() {
+        service.promoteNewlyConfirmed(exercise, Set.of(), ACTOR_MEMBER_ID);
+
+        verifyNoInteractions(eventPublisher, rosterEventPublisher);
+    }
+
+    @Test
+    @DisplayName("승격 대상이 참여자에 없으면 예외 없이 승격 알림은 건너뛰고 명단 변경 이벤트만 발행한다")
+    void settleCancellationSkipsNotificationForUnknownCandidate() {
+        PromotionCandidate unknown = new PromotionCandidate(new ParticipantKey(false, 999L), 999L, null);
+        int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
+
+        assertThatCode(() -> service.settleCancellation(exercise, Optional.of(unknown), ACTOR_MEMBER_ID))
+                .doesNotThrowAnyException();
+
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
+        verifyNoInteractions(eventPublisher);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
     }
 }
