@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Entity
 @Builder
@@ -173,34 +174,30 @@ public class Exercise extends BaseEntity {
     /**
      * 승격된 참여 회원을 게임판 명단에 추가한다. 이미 명단에 있으면 다시 추가하지 않는다.
      *
-     * @return 해당 회원이 이 운동의 참여자이면 true, 참여자에 없으면 false
+     * @return 명단에 새로 추가했는지가 아니라, 해당 회원이 이 운동의 참여자인지 여부.
+     *         참여자가 아니면 false를 반환하고 명단은 바뀌지 않는다.
      */
     public boolean admitMemberToGameBoard(Long memberId) {
-        return participations.stream()
+        Optional<Member> participant = participations.stream()
                 .map(ExerciseParticipation::getMember)
                 .filter(member -> member.getId().equals(memberId))
-                .findFirst()
-                .map(member -> {
-                    admitToGameBoard(member);
-                    return true;
-                })
-                .orElse(false);
+                .findFirst();
+        participant.ifPresent(this::admitToGameBoard);
+        return participant.isPresent();
     }
 
     /**
      * 승격된 게스트를 게임판 명단에 추가한다. 이미 명단에 있으면 다시 추가하지 않는다.
      *
-     * @return 해당 게스트가 이 운동의 게스트이면 true, 없으면 false
+     * @return 명단에 새로 추가했는지가 아니라, 해당 게스트가 이 운동의 게스트인지 여부.
+     *         게스트가 아니면 false를 반환하고 명단은 바뀌지 않는다.
      */
     public boolean admitGuestToGameBoard(Long guestId) {
-        return guests.stream()
+        Optional<Guest> participant = guests.stream()
                 .filter(guest -> guest.getId().equals(guestId))
-                .findFirst()
-                .map(guest -> {
-                    admitToGameBoard(guest);
-                    return true;
-                })
-                .orElse(false);
+                .findFirst();
+        participant.ifPresent(this::admitToGameBoard);
+        return participant.isPresent();
     }
 
     private void admitToGameBoard(Member member) {
