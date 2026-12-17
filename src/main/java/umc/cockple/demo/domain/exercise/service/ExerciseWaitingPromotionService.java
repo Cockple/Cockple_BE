@@ -1,6 +1,7 @@
 package umc.cockple.demo.domain.exercise.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import umc.cockple.demo.domain.exercise.domain.Exercise;
@@ -17,6 +18,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ExerciseWaitingPromotionService {
 
     private final ExerciseParticipantPositionCalculator positionCalculator;
@@ -76,11 +78,14 @@ public class ExerciseWaitingPromotionService {
     public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
 
     private void admitToGameBoard(Exercise exercise, ParticipantKey key) {
-        if (key.guest()) {
-            exercise.admitGuestToGameBoard(key.id());
-            return;
+        boolean found = key.guest()
+                ? exercise.admitGuestToGameBoard(key.id())
+                : exercise.admitMemberToGameBoard(key.id());
+        if (!found) {
+            // 취소 트랜잭션까지 롤백되지 않도록 예외 대신 경고만 남긴다.
+            log.warn("승격 대상이 운동 참여자에 없어 게임판 명단에 추가하지 못했습니다 - exerciseId: {}, guest: {}, participantId: {}",
+                    exercise.getId(), key.guest(), key.id());
         }
-        exercise.admitMemberToGameBoard(key.id());
     }
 
     private List<Participant> findNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {

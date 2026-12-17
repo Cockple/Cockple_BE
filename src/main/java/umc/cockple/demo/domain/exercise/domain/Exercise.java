@@ -153,8 +153,10 @@ public class Exercise extends BaseEntity {
     public ExerciseParticipation addParticipation(Member member, ExerciseMemberShipStatus status) {
         ExerciseParticipation exerciseParticipation = ExerciseParticipation.create(member, this, status);
         this.participations.add(exerciseParticipation);
+        // 신규 가입자는 항상 가장 늦게 들어오므로, 가입 직후 인원이 정원을 넘으면 곧 대기자다.
+        // 승격 서비스가 createdAt 순서로 판정하는 결과와 이 전제로 일치한다.
         if (!isOverCapacity()) {
-            this.gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date));
+            admitToGameBoard(member);
         }
         return exerciseParticipation;
     }
@@ -162,26 +164,55 @@ public class Exercise extends BaseEntity {
     public void addGuest(Guest guest) {
         this.guests.add(guest);
         guest.setExercise(this);
+        // addParticipation과 같은 전제로, 가입 직후 인원이 정원을 넘으면 대기 게스트로 본다.
         if (!isOverCapacity()) {
-            this.gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest));
+            admitToGameBoard(guest);
         }
     }
 
-    public void admitMemberToGameBoard(Long memberId) {
-        participations.stream()
+    /**
+     * 승격된 참여 회원을 게임판 명단에 추가한다. 이미 명단에 있으면 다시 추가하지 않는다.
+     *
+     * @return 해당 회원이 이 운동의 참여자이면 true, 참여자에 없으면 false
+     */
+    public boolean admitMemberToGameBoard(Long memberId) {
+        return participations.stream()
                 .map(ExerciseParticipation::getMember)
                 .filter(member -> member.getId().equals(memberId))
-                .filter(member -> !gameBoard.hasGameBoardMember(member))
                 .findFirst()
-                .ifPresent(member -> gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date)));
+                .map(member -> {
+                    admitToGameBoard(member);
+                    return true;
+                })
+                .orElse(false);
     }
 
-    public void admitGuestToGameBoard(Long guestId) {
-        guests.stream()
+    /**
+     * 승격된 게스트를 게임판 명단에 추가한다. 이미 명단에 있으면 다시 추가하지 않는다.
+     *
+     * @return 해당 게스트가 이 운동의 게스트이면 true, 없으면 false
+     */
+    public boolean admitGuestToGameBoard(Long guestId) {
+        return guests.stream()
                 .filter(guest -> guest.getId().equals(guestId))
-                .filter(guest -> !gameBoard.hasGameBoardMember(guest))
                 .findFirst()
-                .ifPresent(guest -> gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest)));
+                .map(guest -> {
+                    admitToGameBoard(guest);
+                    return true;
+                })
+                .orElse(false);
+    }
+
+    private void admitToGameBoard(Member member) {
+        if (!gameBoard.hasGameBoardMember(member)) {
+            gameBoard.addGameBoardMember(GameBoardMember.createFromMember(member, date));
+        }
+    }
+
+    private void admitToGameBoard(Guest guest) {
+        if (!gameBoard.hasGameBoardMember(guest)) {
+            gameBoard.addGameBoardMember(GameBoardMember.createFromGuest(guest));
+        }
     }
 
     public void removeParticipation(ExerciseParticipation exerciseParticipation) {

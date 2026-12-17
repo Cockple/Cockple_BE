@@ -103,9 +103,11 @@ class ExerciseTest {
             exercise.addParticipation(waiting, ExerciseMemberShipStatus.PARTY_MEMBER);
             assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
 
-            exercise.admitMemberToGameBoard(11L);
-            exercise.admitMemberToGameBoard(11L);
+            boolean first = exercise.admitMemberToGameBoard(11L);
+            boolean second = exercise.admitMemberToGameBoard(11L);
 
+            assertThat(first).isTrue();
+            assertThat(second).isTrue();
             assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(2);
         }
 
@@ -119,21 +121,25 @@ class ExerciseTest {
             exercise.addGuest(waiting);
             assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
 
-            exercise.admitGuestToGameBoard(21L);
-            exercise.admitGuestToGameBoard(21L);
+            boolean first = exercise.admitGuestToGameBoard(21L);
+            boolean second = exercise.admitGuestToGameBoard(21L);
 
+            assertThat(first).isTrue();
+            assertThat(second).isTrue();
             assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(2);
         }
 
         @Test
-        @DisplayName("참여자에 없는 대상을 승격하려 해도 명단은 변하지 않는다")
+        @DisplayName("참여자에 없는 대상을 승격하려 하면 false를 반환하고 명단은 변하지 않는다")
         void admitUnknownParticipantDoesNothing() {
             Exercise exercise = exerciseWithCapacity(1);
             exercise.addParticipation(memberWithId(10L), ExerciseMemberShipStatus.PARTY_MEMBER);
 
-            exercise.admitMemberToGameBoard(999L);
-            exercise.admitGuestToGameBoard(999L);
+            boolean memberAdmitted = exercise.admitMemberToGameBoard(999L);
+            boolean guestAdmitted = exercise.admitGuestToGameBoard(999L);
 
+            assertThat(memberAdmitted).isFalse();
+            assertThat(guestAdmitted).isFalse();
             assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
         }
     }
