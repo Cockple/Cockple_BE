@@ -20,6 +20,7 @@ import umc.cockple.demo.domain.exercise.service.ExerciseGameAssignmentValidator;
 import umc.cockple.demo.domain.exercise.service.command.model.ExerciseCancelByManagerCommand;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCancelResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseJoinResult;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseParticipationReader;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
 import umc.cockple.demo.domain.exercise.service.support.reader.GuestReader;
@@ -28,7 +29,6 @@ import umc.cockple.demo.domain.exercise.domain.ExerciseParticipation;
 import umc.cockple.demo.domain.exercise.exception.ExerciseErrorCode;
 import umc.cockple.demo.domain.exercise.exception.ExerciseException;
 import umc.cockple.demo.domain.exercise.repository.ExerciseParticipationRepository;
-import umc.cockple.demo.domain.game.events.GameBoardMembersChangedEvent;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberLookupService;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberPartyLookupService;
 import umc.cockple.demo.domain.party.domain.Party;
@@ -56,6 +56,7 @@ public class ExerciseParticipationCommandService {
     private final MemberLookupService memberLookupService;
     private final MemberPartyLookupService memberPartyLookupService;
     private final ApplicationEventPublisher eventPublisher;
+    private final GameBoardRosterEventPublisher rosterEventPublisher;
 
     private final ExerciseValidator exerciseValidator;
     private final ExerciseGameAssignmentValidator exerciseGameAssignmentValidator;
@@ -75,7 +76,7 @@ public class ExerciseParticipationCommandService {
 
         ExerciseParticipation savedExerciseParticipation = saveParticipation(exerciseParticipation);
         publishExerciseJoined(exercise, member);
-        publishGameBoardMembersChanged(exercise, memberId);
+        rosterEventPublisher.publishMembersChanged(exercise, memberId);
 
         log.info("운동 신청 종료 - exerciseParticipationId: {}, isPartyMember : {}"
                 , savedExerciseParticipation.getId(), isPartyMember);
@@ -136,7 +137,7 @@ public class ExerciseParticipationCommandService {
 
         exerciseParticipationRepository.delete(exerciseParticipation);
         promotionCandidate.ifPresent(candidate -> waitingPromotionService.promote(exercise, candidate));
-        publishGameBoardMembersChanged(exercise, memberId);
+        rosterEventPublisher.publishMembersChanged(exercise, memberId);
 
         log.info("운동 참여 취소 완료 - exerciseId: {}, memberId: {}, 현재 참여자 수: {}",
                 exercise.getId(), member.getId(), exercise.getNowCapacity());
@@ -158,7 +159,7 @@ public class ExerciseParticipationCommandService {
                 exercise, new ParticipantKey(command.guest(), participantId));
         ExerciseCancelResult result = executeParticipantCancellation(exercise, participantId, command);
         promotionCandidate.ifPresent(candidate -> waitingPromotionService.promote(exercise, candidate));
-        publishGameBoardMembersChanged(exercise, managerId);
+        rosterEventPublisher.publishMembersChanged(exercise, managerId);
 
         log.info("매니저에 의한 운동 참여 취소 완료 - exerciseId: {}, participantId: {}, 현재 참여자 수: {}",
                 exercise.getId(), participantId, exercise.getNowCapacity());
@@ -227,10 +228,5 @@ public class ExerciseParticipationCommandService {
                 exercise.getId(), party.getId(), party.getPartyName(),
                 party.getPartyImg() != null ? party.getPartyImg().getImgKey() : null,
                 exercise.getDate(), member.getDisplayName(), recipientMemberIds));
-    }
-
-    private void publishGameBoardMembersChanged(Exercise exercise, Long actorMemberId) {
-        eventPublisher.publishEvent(GameBoardMembersChangedEvent.membersOnly(
-                exercise.getGameBoard().getId(), actorMemberId));
     }
 }

@@ -48,15 +48,27 @@ public class ExerciseWaitingPromotionService {
         return Optional.of(participants.get(exercise.getMaxCapacity()).toCandidate());
     }
 
+    /**
+     * 대기자 한 명을 확정으로 승격한다. 게임판 명단 추가와 승격 알림 발행까지만 담당한다.
+     * 명단 변경 이벤트({@code GameBoardMembersChangedEvent})는 발행하지 않으며 호출 측이 발행한다.
+     * 취소 경로는 취소 자체로 명단이 바뀌므로 승격 여부와 무관하게 항상 발행해야 한다.
+     */
     public void promote(Exercise exercise, PromotionCandidate candidate) {
         admitToGameBoard(exercise, candidate.key());
         notifyPromoted(exercise, candidate);
     }
 
-    public boolean promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
-        List<Participant> newlyConfirmed = findNewlyConfirmed(exercise, previouslyWaiting);
-        newlyConfirmed.forEach(participant -> promote(exercise, participant.toCandidate()));
-        return !newlyConfirmed.isEmpty();
+    /**
+     * 정원 증가로 새로 확정된 대기자를 모두 승격하고, 승격된 대상 목록을 반환한다.
+     * {@link #promote}와 마찬가지로 명단 변경 이벤트는 발행하지 않는다.
+     * 호출 측은 반환 목록이 비어 있지 않을 때만 명단 변경 이벤트를 발행하면 된다.
+     */
+    public List<PromotionCandidate> promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
+        List<PromotionCandidate> promoted = findNewlyConfirmed(exercise, previouslyWaiting).stream()
+                .map(Participant::toCandidate)
+                .toList();
+        promoted.forEach(candidate -> promote(exercise, candidate));
+        return promoted;
     }
 
     public record ParticipantKey(boolean guest, Long id) {}

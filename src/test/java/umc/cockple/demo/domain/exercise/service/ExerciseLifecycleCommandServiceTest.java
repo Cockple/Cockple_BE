@@ -28,6 +28,7 @@ import umc.cockple.demo.domain.exercise.service.command.model.ExerciseUpdateComm
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCreateResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseDeleteResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseUpdateResult;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberLookupService;
@@ -85,6 +86,7 @@ class ExerciseLifecycleCommandServiceTest {
                 memberLookupService,
                 partyLookupService,
                 eventPublisher,
+                new GameBoardRosterEventPublisher(eventPublisher),
                 exerciseValidator,
                 new ExerciseWaitingPromotionService(new ExerciseParticipantPositionCalculator(), eventPublisher));
 
