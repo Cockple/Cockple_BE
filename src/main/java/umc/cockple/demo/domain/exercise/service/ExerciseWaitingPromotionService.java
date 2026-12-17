@@ -55,19 +55,23 @@ public class ExerciseWaitingPromotionService {
         notifyPromoted(exercise, candidate);
     }
 
+    public boolean promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
+        List<Participant> newlyConfirmed = findNewlyConfirmed(exercise, previouslyWaiting);
+        newlyConfirmed.forEach(participant -> promote(exercise, new PromotionCandidate(
+                participant.key(), participant.recipientMemberId(), participant.guestName())));
+        return !newlyConfirmed.isEmpty();
+    }
+
+    public record ParticipantKey(boolean guest, Long id) {}
+
+    public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
+
     private void admitToGameBoard(Exercise exercise, ParticipantKey key) {
         if (key.guest()) {
             exercise.admitGuestToGameBoard(key.id());
             return;
         }
         exercise.admitMemberToGameBoard(key.id());
-    }
-
-    public boolean promoteNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
-        List<Participant> newlyConfirmed = findNewlyConfirmed(exercise, previouslyWaiting);
-        newlyConfirmed.forEach(participant -> promote(exercise, new PromotionCandidate(
-                participant.key(), participant.recipientMemberId(), participant.guestName())));
-        return !newlyConfirmed.isEmpty();
     }
 
     private List<Participant> findNewlyConfirmed(Exercise exercise, Set<ParticipantKey> previouslyWaiting) {
@@ -89,10 +93,6 @@ public class ExerciseWaitingPromotionService {
                 candidate.key().guest() ? null : candidate.key().id(),
                 List.of(candidate.recipientMemberId()), candidate.guestName()));
     }
-
-    public record ParticipantKey(boolean guest, Long id) {}
-
-    public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
 
     private List<Participant> sortedParticipants(Exercise exercise) {
         List<Participant> participants = new ArrayList<>();
