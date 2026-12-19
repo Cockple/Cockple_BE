@@ -41,20 +41,19 @@ public class ExerciseWaitingPromotionService {
      * 정원을 넘지 않았다면 대기자가 없으므로, 취소자는 확정 인원이고 승격 대상은 없다.
      */
     public CancellationOutcome assessCancellation(Exercise exercise, ParticipantKey cancelledParticipant) {
-        if (!exercise.isOverCapacity()) { // 1. 정원 이하이므로 반드시 확정자 취소
-            return new CancellationOutcome(true, Optional.empty());
+        if (!exercise.isOverCapacity()) {
+            return CancellationOutcome.confirmedWithoutPromotion();
         }
 
         List<Participant> participants = sortedParticipants(exercise);
         boolean cancellingConfirmedParticipant = participants.stream()
                 .limit(exercise.getMaxCapacity())
                 .anyMatch(participant -> participant.key().equals(cancelledParticipant));
-        if (!cancellingConfirmedParticipant) { // 2. 대기자가 확정 취소
-            return new CancellationOutcome(false, Optional.empty());
+        if (!cancellingConfirmedParticipant) {
+            return CancellationOutcome.waiting();
         }
 
-        // 3. 확정자가 취소
-        return new CancellationOutcome(true, Optional.of(participants.get(exercise.getMaxCapacity()).toCandidate()));
+        return CancellationOutcome.confirmedWithPromotion(participants.get(exercise.getMaxCapacity()).toCandidate());
     }
 
     /**
@@ -63,7 +62,7 @@ public class ExerciseWaitingPromotionService {
      * 대기자는 게임판 명단에 없어 취소해도 명단이 바뀌지 않으므로, 승격과 이벤트 발행을 모두 하지 않는다.
      */
     public void settleCancellation(Exercise exercise, CancellationOutcome outcome, Long actorMemberId) {
-        if (!outcome.confirmedParticipantCancelled()) {
+        if (!outcome.cancellingConfirmedParticipant()) {
             return;
         }
         outcome.promotionCandidate().ifPresent(promotionCandidate -> promote(exercise, promotionCandidate));
@@ -86,7 +85,23 @@ public class ExerciseWaitingPromotionService {
 
     public record ParticipantKey(boolean guest, Long id) {}
 
-    public record CancellationOutcome(boolean confirmedParticipantCancelled, Optional<PromotionCandidate> promotionCandidate) {}
+    /**
+     * 취소 전에 평가한 취소자의 위치와 승격 대상이다. 대기자가 취소하면 승격 대상이 항상 비어 있도록 정적 팩터리로만 만든다.
+     */
+    public record CancellationOutcome(boolean cancellingConfirmedParticipant, Optional<PromotionCandidate> promotionCandidate) {
+
+        static CancellationOutcome waiting() {
+            return new CancellationOutcome(false, Optional.empty());
+        }
+
+        static CancellationOutcome confirmedWithoutPromotion() {
+            return new CancellationOutcome(true, Optional.empty());
+        }
+
+        static CancellationOutcome confirmedWithPromotion(PromotionCandidate candidate) {
+            return new CancellationOutcome(true, Optional.of(candidate));
+        }
+    }
 
     public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
 
