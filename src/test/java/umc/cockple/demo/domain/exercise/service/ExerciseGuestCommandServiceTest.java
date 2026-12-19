@@ -105,7 +105,6 @@ class ExerciseGuestCommandServiceTest {
         ReflectionTestUtils.setField(exercise, "id", 100L);
         ReflectionTestUtils.setField(exercise.getGameBoard(), "id", 1000L);
 
-        lenient().when(exerciseReader.findByIdOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(exerciseReader.findByIdForUpdateOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(memberLookupService.findByIdOrThrow(manager.getId())).thenReturn(manager);
     }
@@ -304,7 +303,7 @@ class ExerciseGuestCommandServiceTest {
                     LocalTime.of(12, 0), true, false);
             ReflectionTestUtils.setField(startedExercise, "id", 200L);
             Guest guest = createGuest(startedExercise, manager.getId(), 60L);
-            given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+            given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
             given(guestReader.findByIdOrThrow(guest.getId())).willReturn(guest);
 
             assertThatThrownBy(() -> exerciseGuestCommandService
@@ -346,7 +345,7 @@ class ExerciseGuestCommandServiceTest {
         @Test
         @DisplayName("운동이 없으면 ExerciseException(EXERCISE_NOT_FOUND)을 던진다")
         void exerciseNotFound_throwsException() {
-            given(exerciseReader.findByIdOrThrow(999L))
+            given(exerciseReader.findByIdForUpdateOrThrow(999L))
                     .willThrow(new ExerciseException(ExerciseErrorCode.EXERCISE_NOT_FOUND));
 
             assertThatThrownBy(() -> exerciseGuestCommandService

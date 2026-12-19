@@ -119,7 +119,7 @@ class ExerciseParticipationCommandServiceTest {
         ReflectionTestUtils.setField(exercise, "id", 100L);
         ReflectionTestUtils.setField(exercise.getGameBoard(), "id", 1000L);
 
-        lenient().when(exerciseReader.findByIdOrThrow(exercise.getId())).thenReturn(exercise);
+        lenient().when(exerciseReader.findByIdForUpdateOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(exerciseReader.findByIdWithPartyLevelsOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(memberLookupService.findByIdOrThrow(manager.getId())).thenReturn(manager);
     }
@@ -393,7 +393,7 @@ class ExerciseParticipationCommandServiceTest {
                 ExerciseParticipation exerciseParticipation = MemberFixture.createExerciseParticipation(participant, startedExercise);
                 ReflectionTestUtils.setField(exerciseParticipation, "id", 50L);
 
-                given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+                given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
                 given(memberLookupService.findByIdOrThrow(participant.getId())).willReturn(participant);
                 given(exerciseParticipationReader.findExerciseParticipationOrThrow(startedExercise, participant))
                         .willReturn(exerciseParticipation);
@@ -573,7 +573,7 @@ class ExerciseParticipationCommandServiceTest {
                 ReflectionTestUtils.setField(startedExercise, "id", 200L);
 
                 ExerciseCancelByManagerCommand request = new ExerciseCancelByManagerCommand(false);
-                given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+                given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
 
                 assertThatThrownBy(() ->
                         exerciseParticipationCommandService.cancelParticipationByManager(

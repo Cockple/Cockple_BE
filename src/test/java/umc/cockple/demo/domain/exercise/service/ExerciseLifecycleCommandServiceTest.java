@@ -415,7 +415,7 @@ class ExerciseLifecycleCommandServiceTest {
                     .build();
             ReflectionTestUtils.setField(exercise, "id", 100L);
             exercise.setParty(party);
-            lenient().when(exerciseReader.findByIdOrThrow(exercise.getId())).thenReturn(exercise);
+            lenient().when(exerciseReader.findByIdForUpdateOrThrow(exercise.getId())).thenReturn(exercise);
 
             validCommand = ExerciseUpdateCommand.builder()
                     .date(LocalDate.of(2099, 12, 31))
@@ -635,7 +635,7 @@ class ExerciseLifecycleCommandServiceTest {
                         .build();
                 ReflectionTestUtils.setField(startedExercise, "id", 200L);
                 startedExercise.setParty(party);
-                given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+                given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
 
                 assertThatThrownBy(() ->
                         exerciseLifecycleCommandService.updateExercise(

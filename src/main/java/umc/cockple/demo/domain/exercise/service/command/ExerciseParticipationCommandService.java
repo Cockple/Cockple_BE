@@ -125,7 +125,7 @@ public class ExerciseParticipationCommandService {
     public ExerciseCancelResult cancelParticipation(Long exerciseId, Long memberId) {
         log.info("운동 참여 취소 시작 - exerciseId: {}, memberId: {}", exerciseId, memberId);
 
-        Exercise exercise = exerciseReader.findByIdOrThrow(exerciseId);
+        Exercise exercise = exerciseReader.findByIdForUpdateOrThrow(exerciseId);
         Member member = memberLookupService.findByIdOrThrow(memberId);
         ExerciseParticipation exerciseParticipation = exerciseParticipationReader.findExerciseParticipationOrThrow(exercise, member);
         exerciseValidator.validateCancelParticipation(exercise);
@@ -150,7 +150,7 @@ public class ExerciseParticipationCommandService {
         log.info("매니저에 의한 운동 참여 취소 시작 - exerciseId: {}, participantId: {}, memberId: {}",
                 exerciseId, participantId, managerId);
 
-        Exercise exercise = exerciseReader.findByIdOrThrow(exerciseId);
+        Exercise exercise = exerciseReader.findByIdForUpdateOrThrow(exerciseId);
         Member manager = memberLookupService.findByIdOrThrow(managerId);
 
         exerciseValidator.validateCancelCommonParticipationByManager(exercise, manager);

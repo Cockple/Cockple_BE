@@ -11,8 +11,10 @@ import umc.cockple.demo.domain.exercise.repository.ExerciseParticipationReposito
 import umc.cockple.demo.domain.exercise.repository.ExerciseRepository;
 import umc.cockple.demo.domain.exercise.repository.GuestRepository;
 import umc.cockple.demo.domain.exercise.service.command.ExerciseGuestCommandService;
+import umc.cockple.demo.domain.exercise.service.command.ExerciseLifecycleCommandService;
 import umc.cockple.demo.domain.exercise.service.command.ExerciseParticipationCommandService;
 import umc.cockple.demo.domain.exercise.service.command.model.ExerciseGuestInviteCommand;
+import umc.cockple.demo.domain.exercise.service.command.model.ExerciseUpdateCommand;
 import umc.cockple.demo.domain.game.repository.GameRepository;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.member.repository.MemberPartyRepository;
@@ -49,6 +51,7 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
 
     @Autowired ExerciseParticipationCommandService participationCommandService;
     @Autowired ExerciseGuestCommandService guestCommandService;
+    @Autowired ExerciseLifecycleCommandService lifecycleCommandService;
     @Autowired MemberRepository memberRepository;
     @Autowired MemberPartyRepository memberPartyRepository;
     @Autowired PartyAddrRepository partyAddrRepository;
@@ -63,6 +66,8 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
     private Member manager;
     private Member first;
     private Member second;
+    private Member third;
+    private Member fourth;
 
     @BeforeEach
     void setUp() {
@@ -72,6 +77,10 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
                 "첫 번째 회원", Gender.FEMALE, Level.B, 96002L, LocalDate.of(2000, 1, 1)));
         second = memberRepository.save(MemberFixture.createMember(
                 "두 번째 회원", Gender.FEMALE, Level.B, 96003L, LocalDate.of(2000, 1, 1)));
+        third = memberRepository.save(MemberFixture.createMember(
+                "세 번째 회원", Gender.FEMALE, Level.B, 96004L, LocalDate.of(2000, 1, 1)));
+        fourth = memberRepository.save(MemberFixture.createMember(
+                "네 번째 회원", Gender.FEMALE, Level.B, 96005L, LocalDate.of(2000, 1, 1)));
 
         PartyAddr address = partyAddrRepository.save(
                 PartyFixture.createPartyAddr("서울특별시", "정원경쟁구"));
@@ -81,6 +90,8 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
         memberPartyRepository.save(MemberFixture.createMemberParty(party, manager, Role.PARTY_MANAGER));
         memberPartyRepository.save(MemberFixture.createMemberParty(party, first, Role.PARTY_MEMBER));
         memberPartyRepository.save(MemberFixture.createMemberParty(party, second, Role.PARTY_MEMBER));
+        memberPartyRepository.save(MemberFixture.createMemberParty(party, third, Role.PARTY_MEMBER));
+        memberPartyRepository.save(MemberFixture.createMemberParty(party, fourth, Role.PARTY_MEMBER));
 
         party.addLevel(Gender.FEMALE, Level.B);
         partyRepository.save(party);
@@ -145,6 +156,40 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
         }
     }
 
+    @Test
+    @DisplayName("확정 회원 둘이 동시에 취소해도 대기자 둘이 모두 명단에 추가된다")
+    void concurrentCancelOfTwoConfirmed_promotesBothWaiting() throws Exception {
+        for (int round = 0; round < ROUNDS; round++) {
+            Exercise exercise = createExercise(2);
+            join(exercise, first);
+            join(exercise, second);
+            join(exercise, third);
+            join(exercise, fourth);
+
+            runConcurrently(
+                    () -> cancel(exercise, first),
+                    () -> cancel(exercise, second));
+
+            assertThat(rosterMemberIds(exercise)).containsExactlyInAnyOrder(third.getId(), fourth.getId());
+        }
+    }
+
+    @Test
+    @DisplayName("정원 증가와 신규 가입이 동시에 일어나도 빈 자리가 있으면 가입자가 명단에 들어간다")
+    void capacityIncreaseAndJoin_fillsEveryAvailableSeat() throws Exception {
+        for (int round = 0; round < ROUNDS; round++) {
+            Exercise exercise = createExercise(1);
+            join(exercise, first);
+
+            runConcurrently(
+                    () -> increaseCapacity(exercise, 2),
+                    () -> join(exercise, second));
+
+            assertThat(participantCount(exercise)).isEqualTo(2);
+            assertThat(rosterCount(exercise)).isEqualTo(2);
+        }
+    }
+
     private Exercise createExercise(int maxCapacity) {
         return exerciseRepository.save(
                 ExerciseFixture.createExerciseWithAddr(party, LocalDate.of(2035, 6, 30), maxCapacity));
@@ -152,6 +197,18 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
 
     private Void join(Exercise exercise, Member member) {
         participationCommandService.joinExercise(exercise.getId(), member.getId());
+        return null;
+    }
+
+    private Void cancel(Exercise exercise, Member member) {
+        participationCommandService.cancelParticipation(exercise.getId(), member.getId());
+        return null;
+    }
+
+    private Void increaseCapacity(Exercise exercise, int maxCapacity) {
+        lifecycleCommandService.updateExercise(
+                exercise.getId(), manager.getId(),
+                ExerciseUpdateCommand.builder().maxCapacity(maxCapacity).build(), null);
         return null;
     }
 
@@ -197,6 +254,13 @@ class ExerciseCapacityConcurrencyIntegrationTest extends IntegrationTestBase {
     private int participantCount(Exercise exercise) {
         return count("SELECT COUNT(*) FROM member_exercise WHERE exercise_id = ?", exercise.getId())
                 + count("SELECT COUNT(*) FROM guest WHERE exercise_id = ?", exercise.getId());
+    }
+
+    private List<Long> rosterMemberIds(Exercise exercise) {
+        return jdbcTemplate.queryForList(
+                "SELECT member_id FROM game_board_member WHERE game_board_id = ? AND member_id IS NOT NULL",
+                Long.class,
+                exercise.getGameBoard().getId());
     }
 
     private int rosterCount(Exercise exercise) {

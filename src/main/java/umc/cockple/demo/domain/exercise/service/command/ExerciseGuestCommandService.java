@@ -62,7 +62,7 @@ public class ExerciseGuestCommandService {
         log.info("게스트 초대 취소 시작 - exerciseId: {}, guestId: {}, memberId: {}",
                 exerciseId, guestId, memberId);
 
-        Exercise exercise = exerciseReader.findByIdOrThrow(exerciseId);
+        Exercise exercise = exerciseReader.findByIdForUpdateOrThrow(exerciseId);
         Member member = memberLookupService.findByIdOrThrow(memberId);
         Guest guest = guestReader.findByIdOrThrow(guestId);
 
