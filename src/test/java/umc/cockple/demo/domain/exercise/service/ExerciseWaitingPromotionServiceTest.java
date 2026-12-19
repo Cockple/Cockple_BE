@@ -80,7 +80,7 @@ class ExerciseWaitingPromotionServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @DisplayName("취소 전 한 번만 정렬하고 확정 인원이 빠진 경우에만 첫 대기자에게 알린다")
+    @DisplayName("취소 전 한 번만 정렬하고 확정 인원이 빠진 경우에만 첫 대기자에게 알리며, 대기자 취소는 명단 변경 이벤트도 발행하지 않는다")
     void cancellationSortsOnlyOnce(boolean cancelWaitingGuest) {
         ParticipantKey cancelled = cancelWaitingGuest
                 ? new ParticipantKey(true, firstWaiting.getId())
@@ -95,11 +95,13 @@ class ExerciseWaitingPromotionServiceTest {
         service.settleCancellation(exercise, outcome, ACTOR_MEMBER_ID);
 
         verify(positionCalculator, times(1)).sortByJoinedAt(anyList(), any());
-        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
         if (cancelWaitingGuest) {
+            assertThat(outcome.confirmedParticipantCancelled()).isFalse();
             assertThat(outcome.promotionCandidate()).isEmpty();
-            verifyNoInteractions(eventPublisher);
+            verifyNoInteractions(eventPublisher, rosterEventPublisher);
         } else {
+            assertThat(outcome.confirmedParticipantCancelled()).isTrue();
+            verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
             ArgumentCaptor<ExerciseAttendanceChangedEvent> captor = ArgumentCaptor.forClass(ExerciseAttendanceChangedEvent.class);
             verify(eventPublisher).publishEvent(captor.capture());
             assertThat(captor.getValue().recipientMemberIds()).containsExactly(99L);
@@ -141,6 +143,36 @@ class ExerciseWaitingPromotionServiceTest {
                 .doesNotThrowAnyException();
 
         assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
+        verifyNoInteractions(eventPublisher);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("대기 회원이 취소하면 승격 알림과 명단 변경 이벤트를 모두 발행하지 않는다")
+    void cancellingWaitingMemberPublishesNothing() {
+        ParticipantKey waitingMember = new ParticipantKey(false, 2L);
+        CancellationOutcome outcome = service.assessCancellation(exercise, waitingMember);
+        int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
+
+        service.settleCancellation(exercise, outcome, ACTOR_MEMBER_ID);
+
+        assertThat(outcome.confirmedParticipantCancelled()).isFalse();
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
+        verifyNoInteractions(eventPublisher, rosterEventPublisher);
+    }
+
+    @Test
+    @DisplayName("대기자가 없을 때 확정 인원이 취소하면 승격 알림 없이 명단 변경 이벤트만 발행한다")
+    void cancellingConfirmedWithoutWaitingPublishesRosterEventOnly() {
+        ReflectionTestUtils.setField(exercise, "maxCapacity", 3);
+        ParticipantKey confirmedMember = new ParticipantKey(false, confirmed.getMember().getId());
+
+        CancellationOutcome outcome = service.assessCancellation(exercise, confirmedMember);
+        exercise.removeParticipation(confirmed);
+        service.settleCancellation(exercise, outcome, ACTOR_MEMBER_ID);
+
+        assertThat(outcome.confirmedParticipantCancelled()).isTrue();
+        assertThat(outcome.promotionCandidate()).isEmpty();
         verifyNoInteractions(eventPublisher);
         verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
     }
