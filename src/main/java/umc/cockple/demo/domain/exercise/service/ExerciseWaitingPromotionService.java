@@ -36,28 +36,33 @@ public class ExerciseWaitingPromotionService {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    public Optional<PromotionCandidate> findPromotionCandidate(Exercise exercise, ParticipantKey cancelledParticipant) {
-        if (!exercise.isOverCapacity()) {
-            return Optional.empty();
+    /**
+     * 참여자를 취소하기 전에 호출해, 취소자가 확정 인원이었는지와 승격 대상을 한 번의 정렬로 함께 판단한다.
+     * 정원을 넘지 않았다면 대기자가 없으므로, 취소자는 확정 인원이고 승격 대상은 없다.
+     */
+    public CancellationOutcome assessCancellation(Exercise exercise, ParticipantKey cancelledParticipant) {
+        if (!exercise.isOverCapacity()) { // 1. 정원 이하이므로 반드시 확정자 취소
+            return new CancellationOutcome(true, Optional.empty());
         }
 
         List<Participant> participants = sortedParticipants(exercise);
         boolean cancellingConfirmedParticipant = participants.stream()
                 .limit(exercise.getMaxCapacity())
                 .anyMatch(participant -> participant.key().equals(cancelledParticipant));
-        if (!cancellingConfirmedParticipant) {
-            return Optional.empty();
+        if (!cancellingConfirmedParticipant) { // 2. 대기자가 확정 취소
+            return new CancellationOutcome(false, Optional.empty());
         }
 
-        return Optional.of(participants.get(exercise.getMaxCapacity()).toCandidate());
+        // 3. 확정자가 취소
+        return new CancellationOutcome(true, Optional.of(participants.get(exercise.getMaxCapacity()).toCandidate()));
     }
 
     /**
      * 참여 취소 뒤의 후속 처리를 한다. 승격 대상이 있으면 게임판 명단에 추가하고 승격 알림을 발행한다.
      * 취소 자체로 명단이 바뀌었으므로, 승격 대상이 없어도 명단 변경 이벤트는 항상 발행한다.
      */
-    public void settleCancellation(Exercise exercise, Optional<PromotionCandidate> candidate, Long actorMemberId) {
-        candidate.ifPresent(promotionCandidate -> promote(exercise, promotionCandidate));
+    public void settleCancellation(Exercise exercise, CancellationOutcome outcome, Long actorMemberId) {
+        outcome.promotionCandidate().ifPresent(promotionCandidate -> promote(exercise, promotionCandidate));
         rosterEventPublisher.publishMembersChanged(exercise, actorMemberId);
     }
 
@@ -76,6 +81,8 @@ public class ExerciseWaitingPromotionService {
     }
 
     public record ParticipantKey(boolean guest, Long id) {}
+
+    public record CancellationOutcome(boolean confirmedParticipantCancelled, Optional<PromotionCandidate> promotionCandidate) {}
 
     public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
 

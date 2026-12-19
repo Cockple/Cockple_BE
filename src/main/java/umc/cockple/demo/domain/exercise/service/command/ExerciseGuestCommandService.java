@@ -10,7 +10,7 @@ import umc.cockple.demo.domain.exercise.repository.GuestRepository;
 import umc.cockple.demo.domain.exercise.service.ExerciseValidator;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.ParticipantKey;
-import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.PromotionCandidate;
+import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.CancellationOutcome;
 import umc.cockple.demo.domain.exercise.service.ExerciseGameAssignmentValidator;
 import umc.cockple.demo.domain.exercise.service.command.model.ExerciseGuestInviteCommand;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCancelResult;
@@ -21,7 +21,6 @@ import umc.cockple.demo.domain.exercise.service.support.reader.GuestReader;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberLookupService;
 
-import java.util.Optional;
 
 @Service
 @Transactional
@@ -71,11 +70,11 @@ public class ExerciseGuestCommandService {
         exerciseGameAssignmentValidator.validateGuestCancellation(
                 exercise.getGameBoard().getId(), guest.getId());
 
-        Optional<PromotionCandidate> promotionCandidate = waitingPromotionService.findPromotionCandidate(
+        CancellationOutcome cancellationOutcome = waitingPromotionService.assessCancellation(
                 exercise, new ParticipantKey(true, guestId));
         exercise.removeGuest(guest);
         guestRepository.delete(guest);
-        waitingPromotionService.settleCancellation(exercise, promotionCandidate, memberId);
+        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, memberId);
 
         log.info("게스트 초대 취소 완료 - exerciseId: {}, guestId: {}, memberId: {}",
                 exercise.getId(), guest.getId(), member.getId());

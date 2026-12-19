@@ -15,7 +15,7 @@ import umc.cockple.demo.domain.exercise.repository.GuestRepository;
 import umc.cockple.demo.domain.exercise.service.ExerciseValidator;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.ParticipantKey;
-import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.PromotionCandidate;
+import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.CancellationOutcome;
 import umc.cockple.demo.domain.exercise.service.ExerciseGameAssignmentValidator;
 import umc.cockple.demo.domain.exercise.service.command.model.ExerciseCancelByManagerCommand;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCancelResult;
@@ -34,7 +34,6 @@ import umc.cockple.demo.domain.member.service.query.lookup.MemberPartyLookupServ
 import umc.cockple.demo.domain.party.domain.Party;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -131,12 +130,12 @@ public class ExerciseParticipationCommandService {
         exerciseGameAssignmentValidator.validateMemberCancellation(
                 exercise.getGameBoard().getId(), member.getId());
 
-        Optional<PromotionCandidate> promotionCandidate = waitingPromotionService.findPromotionCandidate(
+        CancellationOutcome cancellationOutcome = waitingPromotionService.assessCancellation(
                 exercise, new ParticipantKey(false, memberId));
         exercise.removeParticipation(exerciseParticipation);
 
         exerciseParticipationRepository.delete(exerciseParticipation);
-        waitingPromotionService.settleCancellation(exercise, promotionCandidate, memberId);
+        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, memberId);
 
         log.info("운동 참여 취소 완료 - exerciseId: {}, memberId: {}, 현재 참여자 수: {}",
                 exercise.getId(), member.getId(), exercise.getNowCapacity());
@@ -154,10 +153,10 @@ public class ExerciseParticipationCommandService {
 
         exerciseValidator.validateCancelCommonParticipationByManager(exercise, manager);
 
-        Optional<PromotionCandidate> promotionCandidate = waitingPromotionService.findPromotionCandidate(
+        CancellationOutcome cancellationOutcome = waitingPromotionService.assessCancellation(
                 exercise, new ParticipantKey(command.guest(), participantId));
         ExerciseCancelResult result = executeParticipantCancellation(exercise, participantId, command);
-        waitingPromotionService.settleCancellation(exercise, promotionCandidate, managerId);
+        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, managerId);
 
         log.info("매니저에 의한 운동 참여 취소 완료 - exerciseId: {}, participantId: {}, 현재 참여자 수: {}",
                 exercise.getId(), participantId, exercise.getNowCapacity());
