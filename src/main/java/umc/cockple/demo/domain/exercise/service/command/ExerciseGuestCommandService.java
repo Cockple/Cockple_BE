@@ -42,7 +42,7 @@ public class ExerciseGuestCommandService {
         log.info("게스트 초대 시작 - exerciseId: {}, inviterId: {}, guestName: {}",
                 exerciseId, command.inviterId(), command.guestName());
 
-        Exercise exercise = exerciseReader.findByIdOrThrow(exerciseId);
+        Exercise exercise = exerciseReader.findByIdForUpdateOrThrow(exerciseId);
         Member inviter = memberLookupService.findByIdOrThrow(command.inviterId());
 
         exerciseValidator.validateGuestInvitation(exercise, inviter);

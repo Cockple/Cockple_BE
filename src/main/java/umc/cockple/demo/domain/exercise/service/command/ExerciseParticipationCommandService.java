@@ -64,6 +64,8 @@ public class ExerciseParticipationCommandService {
     public ExerciseJoinResult joinExercise(Long exerciseId, Long memberId) {
         log.info("운동 신청 시작 - exerciseId: {}, memberId: {}", exerciseId, memberId);
 
+        // 정원 판단이 직렬화되도록 다른 조회보다 먼저 운동 행 락을 잡는다.
+        exerciseReader.findByIdForUpdateOrThrow(exerciseId);
         Exercise exercise = exerciseReader.findByIdWithPartyLevelsOrThrow(exerciseId);
         Member member = memberLookupService.findByIdOrThrow(memberId);
 

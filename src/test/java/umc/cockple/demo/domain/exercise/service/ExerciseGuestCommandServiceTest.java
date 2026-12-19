@@ -106,6 +106,7 @@ class ExerciseGuestCommandServiceTest {
         ReflectionTestUtils.setField(exercise.getGameBoard(), "id", 1000L);
 
         lenient().when(exerciseReader.findByIdOrThrow(exercise.getId())).thenReturn(exercise);
+        lenient().when(exerciseReader.findByIdForUpdateOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(memberLookupService.findByIdOrThrow(manager.getId())).thenReturn(manager);
     }
 
@@ -156,7 +157,7 @@ class ExerciseGuestCommandServiceTest {
             Exercise startedExercise = ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
                     LocalTime.of(12, 0), true, false);
             ReflectionTestUtils.setField(startedExercise, "id", 200L);
-            given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+            given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
 
             assertThatThrownBy(() -> exerciseGuestCommandService
                     .inviteGuest(startedExercise.getId(), command))
@@ -186,7 +187,7 @@ class ExerciseGuestCommandServiceTest {
             Exercise noGuestExercise = ExerciseFixture.createExercise(party, LocalDate.of(2099, 12, 31),
                     LocalTime.of(12, 0), false, false);
             ReflectionTestUtils.setField(noGuestExercise, "id", 201L);
-            given(exerciseReader.findByIdOrThrow(noGuestExercise.getId())).willReturn(noGuestExercise);
+            given(exerciseReader.findByIdForUpdateOrThrow(noGuestExercise.getId())).willReturn(noGuestExercise);
             given(memberPartyRepository.existsByPartyAndMember(party, manager)).willReturn(true);
 
             assertThatThrownBy(() -> exerciseGuestCommandService
@@ -199,7 +200,7 @@ class ExerciseGuestCommandServiceTest {
         @Test
         @DisplayName("운동이 없으면 ExerciseException(EXERCISE_NOT_FOUND)을 던진다")
         void exerciseNotFound_throwsException() {
-            given(exerciseReader.findByIdOrThrow(999L))
+            given(exerciseReader.findByIdForUpdateOrThrow(999L))
                     .willThrow(new ExerciseException(ExerciseErrorCode.EXERCISE_NOT_FOUND));
 
             assertThatThrownBy(() -> exerciseGuestCommandService.inviteGuest(999L, command))
