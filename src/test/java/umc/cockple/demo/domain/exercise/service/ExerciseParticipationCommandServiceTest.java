@@ -481,6 +481,9 @@ class ExerciseParticipationCommandServiceTest {
                 assertThat(response.memberName()).isEqualTo(participant.getMemberName());
                 then(exerciseParticipationRepository).should().delete(exerciseParticipation);
                 assertThat(exercise.getGameBoard().getGameBoardMembers()).isEmpty();
+                then(eventPublisher).should().publishEvent(
+                        GameBoardMembersChangedEvent.membersOnly(
+                                exercise.getGameBoard().getId(), manager.getId()));
             }
 
             @Test
@@ -536,6 +539,9 @@ class ExerciseParticipationCommandServiceTest {
                 assertThat(response.memberName()).isEqualTo("게스트");
                 then(guestRepository).should().delete(guest);
                 assertThat(exercise.getGameBoard().getGameBoardMembers()).isEmpty();
+                then(eventPublisher).should().publishEvent(
+                        GameBoardMembersChangedEvent.membersOnly(
+                                exercise.getGameBoard().getId(), manager.getId()));
             }
         }
 
