@@ -142,7 +142,7 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long>, Exerc
             JOIN FETCH e.party p
             LEFT JOIN FETCH p.partyImg
             WHERE e.party.id IN :partyIds
-            AND (e.date > CURRENT_DATE OR (e.date = CURRENT_DATE AND e.startTime >= CURRENT_TIME))
+            AND (e.date > CURRENT_DATE OR (e.date = CURRENT_DATE AND COALESCE(e.endTime, e.startTime) >= CURRENT_TIME))
             ORDER BY e.date ASC, e.startTime ASC
             """)
     List<Exercise> findRecentExercisesByPartyIds(@Param("partyIds") List<Long> partyIds, Pageable pageable);
@@ -180,7 +180,7 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long>, Exerc
             JOIN FETCH e.exerciseAddr ea
             JOIN FETCH p.levels pl
             LEFT JOIN FETCH p.partyImg
-            WHERE (e.date > CURRENT_DATE or (e.date = CURRENT_DATE AND e.startTime > CURRENT_TIME))
+            WHERE (e.date > CURRENT_DATE or (e.date = CURRENT_DATE AND COALESCE(e.endTime, e.startTime) > CURRENT_TIME))
             AND NOT EXISTS (
                 SELECT 1 FROM MemberParty mp
                 WHERE mp.party.id = p.id

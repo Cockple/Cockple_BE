@@ -38,6 +38,7 @@ import umc.cockple.demo.support.fixture.PartyFixture;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -247,6 +248,29 @@ class ExerciseMyIntegrationTest extends IntegrationTestBase {
                         .andExpect(jsonPath("$.data.exercises[0].partyName").value("테스트 모임"))
                         .andExpect(jsonPath("$.data.exercises[0].buildingName").value("테스트 체육관"))
                         .andExpect(jsonPath("$.data.exercises[0].profileImageUrl").value(nullValue()));
+            }
+
+            @Test
+            @DisplayName("진행 중인 운동은 포함하고 오늘 끝난 운동은 제외한다")
+            void 진행_중인_운동은_포함하고_오늘_끝난_운동은_제외한다() throws Exception {
+                Exercise ongoingExercise = saveTodayExercise(LocalTime.of(23, 59, 59));
+                saveTodayExercise(LocalTime.MIN);
+
+                SecurityContextHelper.setAuthentication(normalMember.getId(), normalMember.getNickname());
+
+                mockMvc.perform(get("/api/exercises/parties/my"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.totalExercises").value(1))
+                        .andExpect(jsonPath("$.data.exercises[0].exerciseId").value(ongoingExercise.getId()));
+            }
+
+            private Exercise saveTodayExercise(LocalTime endTime) {
+                // 목록 쿼리는 DB의 CURRENT_DATE(+09:00)로 비교하므로, JVM 시간대와 무관하게 같은 날짜를 쓴다.
+                LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+                Exercise exercise = ExerciseFixture.createExerciseWithAddr(party, today);
+                ReflectionTestUtils.setField(exercise, "startTime", LocalTime.MIN);
+                ReflectionTestUtils.setField(exercise, "endTime", endTime);
+                return exerciseRepository.save(exercise);
             }
 
             @Test
