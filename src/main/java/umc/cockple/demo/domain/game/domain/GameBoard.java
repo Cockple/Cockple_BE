@@ -69,25 +69,36 @@ public class GameBoard extends BaseEntity {
         gameBoardMember.setGameBoard(this);
     }
 
-    public void removeGameBoardMember(Member member) {
-        removeGameBoardMember(gameBoardMembers.stream()
+    public boolean hasGameBoardMember(Member member) {
+        return gameBoardMembers.stream()
+                .anyMatch(gameBoardMember -> gameBoardMember.originatesFrom(member));
+    }
+
+    public boolean hasGameBoardMember(Guest guest) {
+        return gameBoardMembers.stream()
+                .anyMatch(gameBoardMember -> gameBoardMember.originatesFrom(guest));
+    }
+
+    public boolean removeGameBoardMember(Member member) {
+        return removeGameBoardMember(gameBoardMembers.stream()
                 .filter(gameBoardMember -> gameBoardMember.originatesFrom(member))
                 .findFirst()
                 .orElse(null));
     }
 
-    public void removeGameBoardMember(Guest guest) {
-        removeGameBoardMember(gameBoardMembers.stream()
+    public boolean removeGameBoardMember(Guest guest) {
+        return removeGameBoardMember(gameBoardMembers.stream()
                 .filter(gameBoardMember -> gameBoardMember.originatesFrom(guest))
                 .findFirst()
                 .orElse(null));
     }
 
-    private void removeGameBoardMember(GameBoardMember gameBoardMember) {
+    private boolean removeGameBoardMember(GameBoardMember gameBoardMember) {
         if (gameBoardMember == null) {
-            return;
+            return false;
         }
         this.gameBoardMembers.remove(gameBoardMember);
         gameBoardMember.setGameBoard(null);
+        return true;
     }
 }

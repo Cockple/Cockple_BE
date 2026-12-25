@@ -2,6 +2,7 @@ package umc.cockple.demo.domain.exercise.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,6 +21,8 @@ import umc.cockple.demo.domain.exercise.events.ExerciseAttendanceChangedEvent;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.ParticipantKey;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.PromotionCandidate;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
+import umc.cockple.demo.domain.game.domain.GameBoardMember;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.party.domain.Party;
 import umc.cockple.demo.global.enums.Gender;
@@ -31,8 +34,10 @@ import umc.cockple.demo.support.fixture.PartyFixture;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.times;
@@ -42,8 +47,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @ExtendWith(MockitoExtension.class)
 class ExerciseWaitingPromotionServiceTest {
 
+    private static final Long ACTOR_MEMBER_ID = 1L;
+
     @Spy private ExerciseParticipantPositionCalculator positionCalculator = new ExerciseParticipantPositionCalculator();
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private GameBoardRosterEventPublisher rosterEventPublisher;
     @InjectMocks private ExerciseWaitingPromotionService service;
 
     private Exercise exercise;
@@ -72,29 +80,112 @@ class ExerciseWaitingPromotionServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @DisplayName("취소 전 한 번만 정렬하고 확정 인원이 빠진 경우에만 첫 대기자에게 알린다")
+    @DisplayName("취소 전 한 번만 정렬하고 확정 인원이 빠진 경우에만 첫 대기자에게 알리며, 대기자 취소는 명단 변경 이벤트도 발행하지 않는다")
     void cancellationSortsOnlyOnce(boolean cancelWaitingGuest) {
         ParticipantKey cancelled = cancelWaitingGuest
                 ? new ParticipantKey(true, firstWaiting.getId())
                 : new ParticipantKey(false, confirmed.getMember().getId());
         Optional<PromotionCandidate> candidate = service.findPromotionCandidate(exercise, cancelled);
 
-        if (cancelWaitingGuest) {
-            exercise.removeGuest(firstWaiting);
-        } else {
-            exercise.removeParticipation(confirmed);
-        }
-        candidate.ifPresent(promoted -> service.notifyPromoted(exercise, promoted));
+        boolean rosterRemoved = cancelWaitingGuest
+                ? exercise.removeGuest(firstWaiting)
+                : exercise.removeParticipation(confirmed);
+        service.settleCancellation(exercise, candidate, rosterRemoved, ACTOR_MEMBER_ID);
 
         verify(positionCalculator, times(1)).sortByJoinedAt(anyList(), any());
         if (cancelWaitingGuest) {
             assertThat(candidate).isEmpty();
-            verifyNoInteractions(eventPublisher);
+            verifyNoInteractions(eventPublisher, rosterEventPublisher);
         } else {
+            assertThat(candidate).map(PromotionCandidate::key)
+                    .contains(new ParticipantKey(true, firstWaiting.getId()));
+            verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
             ArgumentCaptor<ExerciseAttendanceChangedEvent> captor = ArgumentCaptor.forClass(ExerciseAttendanceChangedEvent.class);
             verify(eventPublisher).publishEvent(captor.capture());
             assertThat(captor.getValue().recipientMemberIds()).containsExactly(99L);
             assertThat(captor.getValue().guestName()).isEqualTo("첫 대기 게스트");
         }
+    }
+
+    @Test
+    @DisplayName("정원 증가로 새로 확정된 대기자는 명단에 추가하고 알림과 명단 변경 이벤트를 발행한다")
+    void promoteNewlyConfirmedAdmitsAndPublishes() {
+        Set<ParticipantKey> previouslyWaiting = service.findWaitingParticipants(exercise);
+        ReflectionTestUtils.setField(exercise, "maxCapacity", 2);
+        int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
+
+        service.promoteNewlyConfirmed(exercise, previouslyWaiting, ACTOR_MEMBER_ID);
+
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore + 1);
+        ArgumentCaptor<ExerciseAttendanceChangedEvent> captor = ArgumentCaptor.forClass(ExerciseAttendanceChangedEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().recipientMemberIds()).containsExactly(99L);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("새로 확정된 대기자가 없으면 알림과 명단 변경 이벤트를 모두 발행하지 않는다")
+    void promoteNewlyConfirmedWithoutPromotionPublishesNothing() {
+        service.promoteNewlyConfirmed(exercise, Set.of(), ACTOR_MEMBER_ID);
+
+        verifyNoInteractions(eventPublisher, rosterEventPublisher);
+    }
+
+    @Test
+    @DisplayName("승격 대상이 참여자에 없으면 예외 없이 승격 알림은 건너뛰고 명단 변경 이벤트만 발행한다")
+    void settleCancellationSkipsNotificationForUnknownCandidate() {
+        PromotionCandidate unknown = new PromotionCandidate(new ParticipantKey(false, 999L), 999L, null);
+        int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
+
+        assertThatCode(() -> service.settleCancellation(exercise, Optional.of(unknown), true, ACTOR_MEMBER_ID))
+                .doesNotThrowAnyException();
+
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
+        verifyNoInteractions(eventPublisher);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("대기 회원이 취소하면 승격 알림과 명단 변경 이벤트를 모두 발행하지 않는다")
+    void cancellingWaitingMemberPublishesNothing() {
+        ParticipantKey waitingMember = new ParticipantKey(false, 2L);
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(exercise, waitingMember);
+        int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
+
+        service.settleCancellation(exercise, candidate, false, ACTOR_MEMBER_ID);
+
+        assertThat(candidate).isEmpty();
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
+        verifyNoInteractions(eventPublisher, rosterEventPublisher);
+    }
+
+    @Test
+    @DisplayName("대기자가 없을 때 확정 인원이 취소하면 승격 알림 없이 명단 변경 이벤트만 발행한다")
+    void cancellingConfirmedWithoutWaitingPublishesRosterEventOnly() {
+        ReflectionTestUtils.setField(exercise, "maxCapacity", 3);
+        ParticipantKey confirmedMember = new ParticipantKey(false, confirmed.getMember().getId());
+
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(exercise, confirmedMember);
+        boolean rosterRemoved = exercise.removeParticipation(confirmed);
+        service.settleCancellation(exercise, candidate, rosterRemoved, ACTOR_MEMBER_ID);
+
+        assertThat(candidate).isEmpty();
+        verifyNoInteractions(eventPublisher);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("명단에 남아 있는 대기자가 취소하면 승격 없이 명단 변경 이벤트를 발행한다")
+    void cancellingWaitingParticipantOnRosterPublishesRosterEvent() {
+        exercise.getGameBoard().addGameBoardMember(GameBoardMember.createFromGuest(firstWaiting));
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(
+                exercise, new ParticipantKey(true, firstWaiting.getId()));
+
+        boolean rosterRemoved = exercise.removeGuest(firstWaiting);
+        service.settleCancellation(exercise, candidate, rosterRemoved, ACTOR_MEMBER_ID);
+
+        assertThat(rosterRemoved).isTrue();
+        verifyNoInteractions(eventPublisher);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
     }
 }
