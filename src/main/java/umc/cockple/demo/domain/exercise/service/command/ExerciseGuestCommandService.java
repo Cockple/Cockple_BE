@@ -72,9 +72,9 @@ public class ExerciseGuestCommandService {
 
         CancellationOutcome cancellationOutcome = waitingPromotionService.assessCancellation(
                 exercise, new ParticipantKey(true, guestId));
-        exercise.removeGuest(guest);
+        boolean rosterRemoved = exercise.removeGuest(guest);
         guestRepository.delete(guest);
-        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, memberId);
+        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, rosterRemoved, memberId);
 
         log.info("게스트 초대 취소 완료 - exerciseId: {}, guestId: {}, memberId: {}",
                 exercise.getId(), guest.getId(), member.getId());

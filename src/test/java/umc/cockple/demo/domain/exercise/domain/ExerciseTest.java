@@ -165,10 +165,25 @@ class ExerciseTest {
         ExerciseParticipation participation = exercise.addParticipation(
                 member(), ExerciseMemberShipStatus.PARTY_MEMBER);
 
-        exercise.removeParticipation(participation);
+        boolean removed = exercise.removeParticipation(participation);
 
+        assertThat(removed).isTrue();
         assertThat(exercise.getParticipations()).doesNotContain(participation);
         assertThat(exercise.getNowCapacity()).isZero();
+    }
+
+    @Test
+    @DisplayName("명단에 없는 대기자를 제거하면 false를 반환한다")
+    void removingWaitingParticipantReturnsFalse() {
+        Exercise exercise = exerciseWithCapacity(1);
+        exercise.addParticipation(memberWithId(10L), ExerciseMemberShipStatus.PARTY_MEMBER);
+        ExerciseParticipation waiting = exercise.addParticipation(
+                memberWithId(11L), ExerciseMemberShipStatus.PARTY_MEMBER);
+
+        boolean removed = exercise.removeParticipation(waiting);
+
+        assertThat(removed).isFalse();
+        assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(1);
     }
 
     private Exercise exercise() {

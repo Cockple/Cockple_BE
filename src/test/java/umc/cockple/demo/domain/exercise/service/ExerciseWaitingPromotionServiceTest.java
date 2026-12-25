@@ -23,6 +23,7 @@ import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.PromotionCandidate;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
 import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
+import umc.cockple.demo.domain.game.domain.GameBoardMember;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.party.domain.Party;
 import umc.cockple.demo.global.enums.Gender;
@@ -87,12 +88,10 @@ class ExerciseWaitingPromotionServiceTest {
                 : new ParticipantKey(false, confirmed.getMember().getId());
         CancellationOutcome outcome = service.assessCancellation(exercise, cancelled);
 
-        if (cancelWaitingGuest) {
-            exercise.removeGuest(firstWaiting);
-        } else {
-            exercise.removeParticipation(confirmed);
-        }
-        service.settleCancellation(exercise, outcome, ACTOR_MEMBER_ID);
+        boolean rosterRemoved = cancelWaitingGuest
+                ? exercise.removeGuest(firstWaiting)
+                : exercise.removeParticipation(confirmed);
+        service.settleCancellation(exercise, outcome, rosterRemoved, ACTOR_MEMBER_ID);
 
         verify(positionCalculator, times(1)).sortByJoinedAt(anyList(), any());
         if (cancelWaitingGuest) {
@@ -139,7 +138,7 @@ class ExerciseWaitingPromotionServiceTest {
         PromotionCandidate unknown = new PromotionCandidate(new ParticipantKey(false, 999L), 999L, null);
         int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
 
-        assertThatCode(() -> service.settleCancellation(exercise, CancellationOutcome.confirmedWithPromotion(unknown), ACTOR_MEMBER_ID))
+        assertThatCode(() -> service.settleCancellation(exercise, CancellationOutcome.confirmedWithPromotion(unknown), true, ACTOR_MEMBER_ID))
                 .doesNotThrowAnyException();
 
         assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
@@ -154,7 +153,7 @@ class ExerciseWaitingPromotionServiceTest {
         CancellationOutcome outcome = service.assessCancellation(exercise, waitingMember);
         int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
 
-        service.settleCancellation(exercise, outcome, ACTOR_MEMBER_ID);
+        service.settleCancellation(exercise, outcome, false, ACTOR_MEMBER_ID);
 
         assertThat(outcome.cancellingConfirmedParticipant()).isFalse();
         assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
@@ -168,11 +167,26 @@ class ExerciseWaitingPromotionServiceTest {
         ParticipantKey confirmedMember = new ParticipantKey(false, confirmed.getMember().getId());
 
         CancellationOutcome outcome = service.assessCancellation(exercise, confirmedMember);
-        exercise.removeParticipation(confirmed);
-        service.settleCancellation(exercise, outcome, ACTOR_MEMBER_ID);
+        boolean rosterRemoved = exercise.removeParticipation(confirmed);
+        service.settleCancellation(exercise, outcome, rosterRemoved, ACTOR_MEMBER_ID);
 
         assertThat(outcome.cancellingConfirmedParticipant()).isTrue();
         assertThat(outcome.promotionCandidate()).isEmpty();
+        verifyNoInteractions(eventPublisher);
+        verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("명단에 남아 있는 대기자가 취소하면 승격 없이 명단 변경 이벤트를 발행한다")
+    void cancellingWaitingParticipantOnRosterPublishesRosterEvent() {
+        exercise.getGameBoard().addGameBoardMember(GameBoardMember.createFromGuest(firstWaiting));
+        CancellationOutcome outcome = service.assessCancellation(
+                exercise, new ParticipantKey(true, firstWaiting.getId()));
+
+        boolean rosterRemoved = exercise.removeGuest(firstWaiting);
+        service.settleCancellation(exercise, outcome, rosterRemoved, ACTOR_MEMBER_ID);
+
+        assertThat(rosterRemoved).isTrue();
         verifyNoInteractions(eventPublisher);
         verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
     }

@@ -212,13 +212,13 @@ public class Exercise extends BaseEntity {
         }
     }
 
-    public void removeParticipation(ExerciseParticipation exerciseParticipation) {
+    public boolean removeParticipation(ExerciseParticipation exerciseParticipation) {
         this.participations.remove(exerciseParticipation);
-        this.gameBoard.removeGameBoardMember(exerciseParticipation.getMember());
+        return this.gameBoard.removeGameBoardMember(exerciseParticipation.getMember());
     }
 
-    public void removeGuest(Guest guest) {
+    public boolean removeGuest(Guest guest) {
         this.guests.remove(guest);
-        this.gameBoard.removeGameBoardMember(guest);
+        return this.gameBoard.removeGameBoardMember(guest);
     }
 }

@@ -58,15 +58,15 @@ public class ExerciseWaitingPromotionService {
 
     /**
      * 참여 취소 뒤의 후속 처리를 한다. 승격 대상이 있으면 게임판 명단에 추가하고 승격 알림을 발행한다.
-     * 확정 인원이 취소하면 명단이 바뀌므로, 승격 대상이 없어도 명단 변경 이벤트를 발행한다.
-     * 대기자는 게임판 명단에 없어 취소해도 명단이 바뀌지 않으므로, 승격과 이벤트 발행을 모두 하지 않는다.
+     * 명단 변경 이벤트는 취소자가 명단에서 실제로 삭제되었거나 승격 대상이 있을 때 발행한다.
+     * 가입 순번상 대기자여도 명단에 남아 있을 수 있으므로, 순번으로 명단 변경 여부를 판단하지 않는다.
      */
-    public void settleCancellation(Exercise exercise, CancellationOutcome outcome, Long actorMemberId) {
-        if (!outcome.cancellingConfirmedParticipant()) {
-            return;
-        }
+    public void settleCancellation(
+            Exercise exercise, CancellationOutcome outcome, boolean rosterRemoved, Long actorMemberId) {
         outcome.promotionCandidate().ifPresent(promotionCandidate -> promote(exercise, promotionCandidate));
-        rosterEventPublisher.publishMembersChanged(exercise, actorMemberId);
+        if (rosterRemoved || outcome.promotionCandidate().isPresent()) {
+            rosterEventPublisher.publishMembersChanged(exercise, actorMemberId);
+        }
     }
 
     /**

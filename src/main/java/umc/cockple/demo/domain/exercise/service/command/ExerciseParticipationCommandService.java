@@ -133,10 +133,10 @@ public class ExerciseParticipationCommandService {
 
         CancellationOutcome cancellationOutcome = waitingPromotionService.assessCancellation(
                 exercise, new ParticipantKey(false, memberId));
-        exercise.removeParticipation(exerciseParticipation);
+        boolean rosterRemoved = exercise.removeParticipation(exerciseParticipation);
 
         exerciseParticipationRepository.delete(exerciseParticipation);
-        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, memberId);
+        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, rosterRemoved, memberId);
 
         log.info("운동 참여 취소 완료 - exerciseId: {}, memberId: {}, 현재 참여자 수: {}",
                 exercise.getId(), member.getId(), exercise.getNowCapacity());
@@ -156,18 +156,19 @@ public class ExerciseParticipationCommandService {
 
         CancellationOutcome cancellationOutcome = waitingPromotionService.assessCancellation(
                 exercise, new ParticipantKey(command.guest(), participantId));
-        ExerciseCancelResult result = executeParticipantCancellation(exercise, participantId, command);
-        waitingPromotionService.settleCancellation(exercise, cancellationOutcome, managerId);
+        ParticipantRemoval removal = executeParticipantCancellation(exercise, participantId, command);
+        waitingPromotionService.settleCancellation(
+                exercise, cancellationOutcome, removal.rosterRemoved(), managerId);
 
         log.info("매니저에 의한 운동 참여 취소 완료 - exerciseId: {}, participantId: {}, 현재 참여자 수: {}",
                 exercise.getId(), participantId, exercise.getNowCapacity());
 
-        return result;
+        return removal.result();
     }
 
     // ========== 비즈니스 메서드 ============
 
-    private ExerciseCancelResult executeParticipantCancellation(
+    private ParticipantRemoval executeParticipantCancellation(
             Exercise exercise, Long participantId, ExerciseCancelByManagerCommand command) {
         if(command.guest()){
             log.info("게스트 참여 취소 실행 - participantId: {}", participantId);
@@ -178,30 +179,32 @@ public class ExerciseParticipationCommandService {
         return cancelMemberParticipation(exercise, participantId);
     }
 
-    private ExerciseCancelResult cancelGuestParticipation(Exercise exercise, Long participantId) {
+    private ParticipantRemoval cancelGuestParticipation(Exercise exercise, Long participantId) {
         Guest guest = guestReader.findByIdOrThrow(participantId);
         exerciseValidator.validateCancelGuestParticipationByManager(guest, exercise);
         exerciseGameAssignmentValidator.validateGuestCancellation(
                 exercise.getGameBoard().getId(), guest.getId());
 
-        exercise.removeGuest(guest);
+        boolean rosterRemoved = exercise.removeGuest(guest);
 
         guestRepository.delete(guest);
 
-        return new ExerciseCancelResult(guest.getGuestName(), exercise.getNowCapacity());
+        return new ParticipantRemoval(
+                new ExerciseCancelResult(guest.getGuestName(), exercise.getNowCapacity()), rosterRemoved);
     }
 
-    private ExerciseCancelResult cancelMemberParticipation(Exercise exercise, Long participantId) {
+    private ParticipantRemoval cancelMemberParticipation(Exercise exercise, Long participantId) {
         Member participant = memberLookupService.findByIdOrThrow(participantId);
         ExerciseParticipation exerciseParticipation = exerciseParticipationReader.findExerciseParticipationOrThrow(exercise, participant);
         exerciseGameAssignmentValidator.validateMemberCancellation(
                 exercise.getGameBoard().getId(), participant.getId());
 
-        exercise.removeParticipation(exerciseParticipation);
+        boolean rosterRemoved = exercise.removeParticipation(exerciseParticipation);
 
         exerciseParticipationRepository.delete(exerciseParticipation);
 
-        return new ExerciseCancelResult(participant.getDisplayName(), exercise.getNowCapacity());
+        return new ParticipantRemoval(
+                new ExerciseCancelResult(participant.getDisplayName(), exercise.getNowCapacity()), rosterRemoved);
     }
 
     private void publishExerciseJoined(Exercise exercise, Member member) {
@@ -227,4 +230,6 @@ public class ExerciseParticipationCommandService {
                 party.getPartyImg() != null ? party.getPartyImg().getImgKey() : null,
                 exercise.getDate(), member.getDisplayName(), recipientMemberIds));
     }
+
+    private record ParticipantRemoval(ExerciseCancelResult result, boolean rosterRemoved) {}
 }
