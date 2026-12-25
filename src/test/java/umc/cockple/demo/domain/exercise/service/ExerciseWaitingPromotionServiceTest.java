@@ -19,7 +19,6 @@ import umc.cockple.demo.domain.exercise.domain.Guest;
 import umc.cockple.demo.domain.exercise.enums.ExerciseMemberShipStatus;
 import umc.cockple.demo.domain.exercise.events.ExerciseAttendanceChangedEvent;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.ParticipantKey;
-import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.CancellationOutcome;
 import umc.cockple.demo.domain.exercise.service.ExerciseWaitingPromotionService.PromotionCandidate;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
 import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
@@ -86,20 +85,20 @@ class ExerciseWaitingPromotionServiceTest {
         ParticipantKey cancelled = cancelWaitingGuest
                 ? new ParticipantKey(true, firstWaiting.getId())
                 : new ParticipantKey(false, confirmed.getMember().getId());
-        CancellationOutcome outcome = service.assessCancellation(exercise, cancelled);
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(exercise, cancelled);
 
         boolean rosterRemoved = cancelWaitingGuest
                 ? exercise.removeGuest(firstWaiting)
                 : exercise.removeParticipation(confirmed);
-        service.settleCancellation(exercise, outcome, rosterRemoved, ACTOR_MEMBER_ID);
+        service.settleCancellation(exercise, candidate, rosterRemoved, ACTOR_MEMBER_ID);
 
         verify(positionCalculator, times(1)).sortByJoinedAt(anyList(), any());
         if (cancelWaitingGuest) {
-            assertThat(outcome.cancellingConfirmedParticipant()).isFalse();
-            assertThat(outcome.promotionCandidate()).isEmpty();
+            assertThat(candidate).isEmpty();
             verifyNoInteractions(eventPublisher, rosterEventPublisher);
         } else {
-            assertThat(outcome.cancellingConfirmedParticipant()).isTrue();
+            assertThat(candidate).map(PromotionCandidate::key)
+                    .contains(new ParticipantKey(true, firstWaiting.getId()));
             verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
             ArgumentCaptor<ExerciseAttendanceChangedEvent> captor = ArgumentCaptor.forClass(ExerciseAttendanceChangedEvent.class);
             verify(eventPublisher).publishEvent(captor.capture());
@@ -138,7 +137,7 @@ class ExerciseWaitingPromotionServiceTest {
         PromotionCandidate unknown = new PromotionCandidate(new ParticipantKey(false, 999L), 999L, null);
         int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
 
-        assertThatCode(() -> service.settleCancellation(exercise, CancellationOutcome.confirmedWithPromotion(unknown), true, ACTOR_MEMBER_ID))
+        assertThatCode(() -> service.settleCancellation(exercise, Optional.of(unknown), true, ACTOR_MEMBER_ID))
                 .doesNotThrowAnyException();
 
         assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
@@ -150,12 +149,12 @@ class ExerciseWaitingPromotionServiceTest {
     @DisplayName("대기 회원이 취소하면 승격 알림과 명단 변경 이벤트를 모두 발행하지 않는다")
     void cancellingWaitingMemberPublishesNothing() {
         ParticipantKey waitingMember = new ParticipantKey(false, 2L);
-        CancellationOutcome outcome = service.assessCancellation(exercise, waitingMember);
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(exercise, waitingMember);
         int rosterBefore = exercise.getGameBoard().getGameBoardMembers().size();
 
-        service.settleCancellation(exercise, outcome, false, ACTOR_MEMBER_ID);
+        service.settleCancellation(exercise, candidate, false, ACTOR_MEMBER_ID);
 
-        assertThat(outcome.cancellingConfirmedParticipant()).isFalse();
+        assertThat(candidate).isEmpty();
         assertThat(exercise.getGameBoard().getGameBoardMembers()).hasSize(rosterBefore);
         verifyNoInteractions(eventPublisher, rosterEventPublisher);
     }
@@ -166,12 +165,11 @@ class ExerciseWaitingPromotionServiceTest {
         ReflectionTestUtils.setField(exercise, "maxCapacity", 3);
         ParticipantKey confirmedMember = new ParticipantKey(false, confirmed.getMember().getId());
 
-        CancellationOutcome outcome = service.assessCancellation(exercise, confirmedMember);
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(exercise, confirmedMember);
         boolean rosterRemoved = exercise.removeParticipation(confirmed);
-        service.settleCancellation(exercise, outcome, rosterRemoved, ACTOR_MEMBER_ID);
+        service.settleCancellation(exercise, candidate, rosterRemoved, ACTOR_MEMBER_ID);
 
-        assertThat(outcome.cancellingConfirmedParticipant()).isTrue();
-        assertThat(outcome.promotionCandidate()).isEmpty();
+        assertThat(candidate).isEmpty();
         verifyNoInteractions(eventPublisher);
         verify(rosterEventPublisher).publishMembersChanged(exercise, ACTOR_MEMBER_ID);
     }
@@ -180,11 +178,11 @@ class ExerciseWaitingPromotionServiceTest {
     @DisplayName("명단에 남아 있는 대기자가 취소하면 승격 없이 명단 변경 이벤트를 발행한다")
     void cancellingWaitingParticipantOnRosterPublishesRosterEvent() {
         exercise.getGameBoard().addGameBoardMember(GameBoardMember.createFromGuest(firstWaiting));
-        CancellationOutcome outcome = service.assessCancellation(
+        Optional<PromotionCandidate> candidate = service.findPromotionCandidate(
                 exercise, new ParticipantKey(true, firstWaiting.getId()));
 
         boolean rosterRemoved = exercise.removeGuest(firstWaiting);
-        service.settleCancellation(exercise, outcome, rosterRemoved, ACTOR_MEMBER_ID);
+        service.settleCancellation(exercise, candidate, rosterRemoved, ACTOR_MEMBER_ID);
 
         assertThat(rosterRemoved).isTrue();
         verifyNoInteractions(eventPublisher);

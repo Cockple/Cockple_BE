@@ -37,12 +37,12 @@ public class ExerciseWaitingPromotionService {
     }
 
     /**
-     * 참여자를 취소하기 전에 호출해, 취소자가 확정 인원이었는지와 승격 대상을 한 번의 정렬로 함께 판단한다.
-     * 정원을 넘지 않았다면 대기자가 없으므로, 취소자는 확정 인원이고 승격 대상은 없다.
+     * 참여자를 취소하기 전에 호출해, 취소로 승격될 대기자를 찾는다.
+     * 정원을 넘지 않았거나 취소자가 대기자면 승격 대상은 없다.
      */
-    public CancellationOutcome assessCancellation(Exercise exercise, ParticipantKey cancelledParticipant) {
+    public Optional<PromotionCandidate> findPromotionCandidate(Exercise exercise, ParticipantKey cancelledParticipant) {
         if (!exercise.isOverCapacity()) {
-            return CancellationOutcome.confirmedWithoutPromotion();
+            return Optional.empty();
         }
 
         List<Participant> participants = sortedParticipants(exercise);
@@ -50,10 +50,10 @@ public class ExerciseWaitingPromotionService {
                 .limit(exercise.getMaxCapacity())
                 .anyMatch(participant -> participant.key().equals(cancelledParticipant));
         if (!cancellingConfirmedParticipant) {
-            return CancellationOutcome.waiting();
+            return Optional.empty();
         }
 
-        return CancellationOutcome.confirmedWithPromotion(participants.get(exercise.getMaxCapacity()).toCandidate());
+        return Optional.of(participants.get(exercise.getMaxCapacity()).toCandidate());
     }
 
     /**
@@ -62,9 +62,10 @@ public class ExerciseWaitingPromotionService {
      * 가입 순번상 대기자여도 명단에 남아 있을 수 있으므로, 순번으로 명단 변경 여부를 판단하지 않는다.
      */
     public void settleCancellation(
-            Exercise exercise, CancellationOutcome outcome, boolean rosterRemoved, Long actorMemberId) {
-        outcome.promotionCandidate().ifPresent(promotionCandidate -> promote(exercise, promotionCandidate));
-        if (rosterRemoved || outcome.promotionCandidate().isPresent()) {
+            Exercise exercise, Optional<PromotionCandidate> promotionCandidate,
+            boolean rosterRemoved, Long actorMemberId) {
+        promotionCandidate.ifPresent(candidate -> promote(exercise, candidate));
+        if (rosterRemoved || promotionCandidate.isPresent()) {
             rosterEventPublisher.publishMembersChanged(exercise, actorMemberId);
         }
     }
@@ -84,24 +85,6 @@ public class ExerciseWaitingPromotionService {
     }
 
     public record ParticipantKey(boolean guest, Long id) {}
-
-    /**
-     * 취소 전에 평가한 취소자의 위치와 승격 대상이다. 대기자가 취소하면 승격 대상이 항상 비어 있도록 정적 팩터리로만 만든다.
-     */
-    public record CancellationOutcome(boolean cancellingConfirmedParticipant, Optional<PromotionCandidate> promotionCandidate) {
-
-        static CancellationOutcome waiting() {
-            return new CancellationOutcome(false, Optional.empty());
-        }
-
-        static CancellationOutcome confirmedWithoutPromotion() {
-            return new CancellationOutcome(true, Optional.empty());
-        }
-
-        static CancellationOutcome confirmedWithPromotion(PromotionCandidate candidate) {
-            return new CancellationOutcome(true, Optional.of(candidate));
-        }
-    }
 
     public record PromotionCandidate(ParticipantKey key, Long recipientMemberId, String guestName) {}
 
