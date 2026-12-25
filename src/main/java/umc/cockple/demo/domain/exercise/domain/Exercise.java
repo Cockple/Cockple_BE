@@ -141,6 +141,11 @@ public class Exercise extends BaseEntity {
         return exerciseDateTime.isBefore(LocalDateTime.now());
     }
 
+    public boolean isAlreadyEnded() {
+        LocalTime closingTime = this.endTime != null ? this.endTime : this.startTime;
+        return LocalDateTime.of(this.date, closingTime).isBefore(LocalDateTime.now());
+    }
+
     /**
      * 연관관계 매핑 메서드
      */

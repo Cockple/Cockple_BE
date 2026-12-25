@@ -168,18 +168,30 @@ class ExerciseParticipationIntegrationTest extends IntegrationTestBase {
             }
 
             @Test
-            @DisplayName("400 - 이미 시작된 운동이면 에러를 반환한다")
-            void alreadyStarted() throws Exception {
+            @DisplayName("200 - 진행 중인 운동이면 신청할 수 있다")
+            void ongoingExercise() throws Exception {
                 SecurityContextHelper.setAuthentication(normalMember.getId(), normalMember.getNickname());
 
-                Exercise startedExercise = exerciseRepository.save(
+                Exercise ongoingExercise = exerciseRepository.save(
+                        ExerciseFixture.createOngoingExercise(party, true, false));
+
+                mockMvc.perform(post("/api/exercises/{exerciseId}/participants", ongoingExercise.getId()))
+                        .andExpect(status().isCreated());
+            }
+
+            @Test
+            @DisplayName("400 - 이미 종료된 운동이면 에러를 반환한다")
+            void alreadyEnded() throws Exception {
+                SecurityContextHelper.setAuthentication(normalMember.getId(), normalMember.getNickname());
+
+                Exercise endedExercise = exerciseRepository.save(
                         ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
                                 LocalTime.of(12, 0), true, false));
 
-                mockMvc.perform(post("/api/exercises/{exerciseId}/participants", startedExercise.getId()))
+                mockMvc.perform(post("/api/exercises/{exerciseId}/participants", endedExercise.getId()))
                         .andExpect(status().isBadRequest())
-                        .andExpect(jsonPath("$.code").value(ExerciseErrorCode.EXERCISE_ALREADY_STARTED_PARTICIPATION.getCode()))
-                        .andExpect(jsonPath("$.message").value(ExerciseErrorCode.EXERCISE_ALREADY_STARTED_PARTICIPATION.getMessage()));
+                        .andExpect(jsonPath("$.code").value(ExerciseErrorCode.EXERCISE_ALREADY_ENDED_PARTICIPATION.getCode()))
+                        .andExpect(jsonPath("$.message").value(ExerciseErrorCode.EXERCISE_ALREADY_ENDED_PARTICIPATION.getMessage()));
             }
 
             @Test

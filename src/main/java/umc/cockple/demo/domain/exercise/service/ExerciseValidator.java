@@ -41,7 +41,7 @@ public class ExerciseValidator {
     }
 
     public void validateJoinExercise(Exercise exercise, Member member) {
-        validateAlreadyStarted(exercise, ExerciseErrorCode.EXERCISE_ALREADY_STARTED_PARTICIPATION);
+        validateAlreadyEnded(exercise, ExerciseErrorCode.EXERCISE_ALREADY_ENDED_PARTICIPATION);
         validateAlreadyJoined(exercise, member);
         validateJoinPermission(exercise, member);
 //        validateMemberLevel(exercise.getParty(), member);
@@ -49,7 +49,7 @@ public class ExerciseValidator {
     }
 
     public void validateGuestInvitation(Exercise exercise, Member inviter) {
-        validateAlreadyStarted(exercise, ExerciseErrorCode.EXERCISE_ALREADY_STARTED_INVITATION);
+        validateAlreadyEnded(exercise, ExerciseErrorCode.EXERCISE_ALREADY_ENDED_INVITATION);
         validateInviterIsPartyMember(exercise, inviter);
         validateGuestPolicy(exercise);
     }
@@ -131,6 +131,12 @@ public class ExerciseValidator {
 
     private void validateAlreadyStarted(Exercise exercise, ExerciseErrorCode errorCode) {
         if (exercise.isAlreadyStarted()) {
+            throw new ExerciseException(errorCode);
+        }
+    }
+
+    private void validateAlreadyEnded(Exercise exercise, ExerciseErrorCode errorCode) {
+        if (exercise.isAlreadyEnded()) {
             throw new ExerciseException(errorCode);
         }
     }

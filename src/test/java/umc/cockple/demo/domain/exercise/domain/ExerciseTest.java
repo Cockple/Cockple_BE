@@ -13,6 +13,7 @@ import umc.cockple.demo.support.fixture.GuestFixture;
 import umc.cockple.demo.support.fixture.MemberFixture;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -50,6 +51,51 @@ class ExerciseTest {
 
             assertThat(participation.getExerciseMemberShipStatus())
                     .isEqualTo(ExerciseMemberShipStatus.EXTERNAL_PARTICIPANT);
+        }
+    }
+
+    @Nested
+    @DisplayName("isAlreadyEnded")
+    class IsAlreadyEnded {
+
+        @Test
+        @DisplayName("진행 중인 운동은 종료되지 않았다")
+        void ongoingExerciseIsNotEnded() {
+            Exercise exercise = ExerciseFixture.createOngoingExercise(null, true, false);
+
+            assertThat(exercise.isAlreadyEnded()).isFalse();
+        }
+
+        @Test
+        @DisplayName("오늘 이미 끝난 운동은 종료되었다")
+        void exerciseEndedTodayIsEnded() {
+            Exercise exercise = exerciseAt(LocalDate.now(), LocalTime.MIN, LocalTime.MIN);
+
+            assertThat(exercise.isAlreadyEnded()).isTrue();
+        }
+
+        @Test
+        @DisplayName("종료 시간이 없으면 시작 시간을 종료 시간으로 본다")
+        void nullEndTimeFallsBackToStartTime() {
+            Exercise exercise = exerciseAt(LocalDate.now(), LocalTime.MIN, null);
+
+            assertThat(exercise.isAlreadyEnded()).isTrue();
+        }
+
+        @Test
+        @DisplayName("아직 시작하지 않은 운동은 종료되지 않았다")
+        void futureExerciseIsNotEnded() {
+            Exercise exercise = exerciseAt(LocalDate.now().plusDays(1), LocalTime.MIN, null);
+
+            assertThat(exercise.isAlreadyEnded()).isFalse();
+        }
+
+        private Exercise exerciseAt(LocalDate date, LocalTime startTime, LocalTime endTime) {
+            Exercise exercise = ExerciseFixture.createOngoingExercise(null, true, false);
+            ReflectionTestUtils.setField(exercise, "date", date);
+            ReflectionTestUtils.setField(exercise, "startTime", startTime);
+            ReflectionTestUtils.setField(exercise, "endTime", endTime);
+            return exercise;
         }
     }
 
