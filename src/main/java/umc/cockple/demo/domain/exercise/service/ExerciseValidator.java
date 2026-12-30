@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import umc.cockple.demo.domain.exercise.domain.Exercise;
+import umc.cockple.demo.domain.exercise.domain.ExerciseClock;
 import umc.cockple.demo.domain.exercise.domain.Guest;
 import umc.cockple.demo.domain.exercise.exception.ExerciseErrorCode;
 import umc.cockple.demo.domain.exercise.exception.ExerciseException;
@@ -41,7 +42,7 @@ public class ExerciseValidator {
     }
 
     public void validateJoinExercise(Exercise exercise, Member member) {
-        validateAlreadyStarted(exercise, ExerciseErrorCode.EXERCISE_ALREADY_STARTED_PARTICIPATION);
+        validateAlreadyEnded(exercise, ExerciseErrorCode.EXERCISE_ALREADY_ENDED_PARTICIPATION);
         validateAlreadyJoined(exercise, member);
         validateJoinPermission(exercise, member);
 //        validateMemberLevel(exercise.getParty(), member);
@@ -49,7 +50,7 @@ public class ExerciseValidator {
     }
 
     public void validateGuestInvitation(Exercise exercise, Member inviter) {
-        validateAlreadyStarted(exercise, ExerciseErrorCode.EXERCISE_ALREADY_STARTED_INVITATION);
+        validateAlreadyEnded(exercise, ExerciseErrorCode.EXERCISE_ALREADY_ENDED_INVITATION);
         validateInviterIsPartyMember(exercise, inviter);
         validateGuestPolicy(exercise);
     }
@@ -124,13 +125,19 @@ public class ExerciseValidator {
         }
 
         LocalDateTime exerciseDateTime = LocalDateTime.of(date, startTime);
-        if (exerciseDateTime.isBefore(LocalDateTime.now())) {
+        if (exerciseDateTime.isBefore(ExerciseClock.now())) {
             throw new ExerciseException(ExerciseErrorCode.PAST_TIME_NOT_ALLOWED);
         }
     }
 
     private void validateAlreadyStarted(Exercise exercise, ExerciseErrorCode errorCode) {
         if (exercise.isAlreadyStarted()) {
+            throw new ExerciseException(errorCode);
+        }
+    }
+
+    private void validateAlreadyEnded(Exercise exercise, ExerciseErrorCode errorCode) {
+        if (exercise.isAlreadyEnded()) {
             throw new ExerciseException(errorCode);
         }
     }
@@ -212,7 +219,7 @@ public class ExerciseValidator {
         }
 
         LocalDateTime exerciseDateTime = LocalDateTime.of(date, startTime);
-        if (exerciseDateTime.isBefore(LocalDateTime.now())) {
+        if (exerciseDateTime.isBefore(ExerciseClock.now())) {
             throw new ExerciseException(ExerciseErrorCode.PAST_TIME_NOT_ALLOWED);
         }
     }

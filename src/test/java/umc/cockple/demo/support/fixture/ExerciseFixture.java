@@ -6,6 +6,7 @@ import umc.cockple.demo.domain.party.domain.Party;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 public class ExerciseFixture {
 
@@ -55,6 +56,21 @@ public class ExerciseFixture {
                                           boolean partyGuestAccept, boolean outsideGuestAccept) {
         return createExercise(party, date, endTime, 10, partyGuestAccept, outsideGuestAccept,
                 null, null);
+    }
+
+    /** 오늘 00:00부터 23:59:59까지 진행되어, 테스트 실행 시점에 항상 진행 중인 운동 */
+    public static Exercise createOngoingExercise(Party party, boolean partyGuestAccept,
+                                                 boolean outsideGuestAccept) {
+        return Exercise.builder()
+                .party(party)
+                .date(LocalDate.now(ZoneId.of("Asia/Seoul")))
+                .startTime(LocalTime.MIN)
+                .endTime(LocalTime.of(23, 59, 59))
+                .maxCapacity(10)
+                .partyGuestAccept(partyGuestAccept)
+                .outsideGuestAccept(outsideGuestAccept)
+                .gameHostId(party != null ? party.getOwnerId() : null)
+                .build();
     }
 
     public static Exercise createExerciseWithAddr(Party party, LocalDate date) {

@@ -151,18 +151,18 @@ class ExerciseGuestCommandServiceTest {
         }
 
         @Test
-        @DisplayName("이미 시작된 운동이면 ExerciseException(EXERCISE_ALREADY_STARTED_INVITATION)을 던진다")
-        void alreadyStarted_throwsException() {
-            Exercise startedExercise = ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
+        @DisplayName("이미 종료된 운동이면 ExerciseException(EXERCISE_ALREADY_ENDED_INVITATION)을 던진다")
+        void alreadyEnded_throwsException() {
+            Exercise endedExercise = ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
                     LocalTime.of(12, 0), true, false);
-            ReflectionTestUtils.setField(startedExercise, "id", 200L);
-            given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
+            ReflectionTestUtils.setField(endedExercise, "id", 200L);
+            given(exerciseReader.findByIdForUpdateOrThrow(endedExercise.getId())).willReturn(endedExercise);
 
             assertThatThrownBy(() -> exerciseGuestCommandService
-                    .inviteGuest(startedExercise.getId(), command))
+                    .inviteGuest(endedExercise.getId(), command))
                     .isInstanceOf(ExerciseException.class)
                     .satisfies(exception -> assertThat(((ExerciseException) exception).getCode())
-                            .isEqualTo(ExerciseErrorCode.EXERCISE_ALREADY_STARTED_INVITATION));
+                            .isEqualTo(ExerciseErrorCode.EXERCISE_ALREADY_ENDED_INVITATION));
         }
 
         @Test

@@ -38,10 +38,12 @@ import umc.cockple.demo.support.fixture.PartyFixture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TimeZone;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -454,6 +456,33 @@ class BookmarkQueryServiceTest {
                 assertThat(result).hasSize(1);
                 assertThat(result.get(0).latestExerciseDate()).isEqualTo(LocalDate.now().plusDays(7));
                 assertThat(result.get(0).latestExerciseTime()).isEqualTo(ActivityTime.MORNING);
+            }
+
+            @Test
+            @DisplayName("JVM 시간대가 UTC여도 한국 시간으로 이미 시작한 운동은 다음 운동에서 제외한다")
+            void startedExerciseInKoreaTime_isExcludedUnderUtc() {
+                TimeZone originalTimeZone = TimeZone.getDefault();
+                TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+                try {
+                    LocalDateTime oneHourAgoInKorea = LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusHours(1);
+                    Exercise startedExercise = ExerciseFixture.createExercise(
+                            party, oneHourAgoInKorea.toLocalDate(), null, true, false);
+                    ReflectionTestUtils.setField(startedExercise, "startTime", oneHourAgoInKorea.toLocalTime());
+                    party.addExercise(startedExercise);
+
+                    PartyBookmark bookmark = PartyBookmark.builder()
+                            .member(member).party(party)
+                            .orderType(umc.cockple.demo.domain.party.enums.PartyOrderType.LATEST).build();
+                    given(memberRepository.findById(member.getId())).willReturn(Optional.of(member));
+                    given(partyBookmarkRepository.findAllByMemberWithParty(member))
+                            .willReturn(new ArrayList<>(List.of(bookmark)));
+
+                    bookmarkQueryService.getAllPartyBookmarks(member.getId(), PartyOrderType.LATEST);
+
+                    verify(bookmarkConverter).partyBookmarkToDTO(eq(bookmark), eq(null), eq(null), any());
+                } finally {
+                    TimeZone.setDefault(originalTimeZone);
+                }
             }
 
             @Test

@@ -138,7 +138,12 @@ public class Exercise extends BaseEntity {
 
     public boolean isAlreadyStarted() {
         LocalDateTime exerciseDateTime = LocalDateTime.of(this.date, this.startTime);
-        return exerciseDateTime.isBefore(LocalDateTime.now());
+        return exerciseDateTime.isBefore(ExerciseClock.now());
+    }
+
+    public boolean isAlreadyEnded() {
+        LocalTime closingTime = this.endTime != null ? this.endTime : this.startTime;
+        return LocalDateTime.of(this.date, closingTime).isBefore(ExerciseClock.now());
     }
 
     /**

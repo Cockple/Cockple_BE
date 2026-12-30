@@ -34,6 +34,7 @@ import umc.cockple.demo.support.fixture.PartyFixture;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -196,6 +197,32 @@ class ExerciseRecommendationIntegrationTest extends IntegrationTestBase {
                 mockMvc.perform(get("/api/exercises/recommendations"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.totalExercises").value(0));
+            }
+
+            @Test
+            @DisplayName("진행 중인 운동은 추천하고 오늘 끝난 운동은 제외한다")
+            void 진행_중인_운동은_추천하고_오늘_끝난_운동은_제외한다() throws Exception {
+                // given
+                Exercise ongoingExercise = saveTodayExercise("진행중 체육관", LocalTime.of(23, 59, 59));
+                saveTodayExercise("종료 체육관", LocalTime.MIN);
+
+                SecurityContextHelper.setAuthentication(outsider.getId(), outsider.getNickname());
+
+                // when & then
+                mockMvc.perform(get("/api/exercises/recommendations"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.totalExercises").value(1))
+                        .andExpect(jsonPath("$.data.exercises[0].exerciseId").value(ongoingExercise.getId()));
+            }
+
+            private Exercise saveTodayExercise(String buildingName, LocalTime endTime) {
+                // 목록 쿼리는 DB의 CURRENT_DATE(+09:00)로 비교하므로, JVM 시간대와 무관하게 같은 날짜를 쓴다.
+                LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+                Exercise exercise = ExerciseFixture.createRecommendableExercise(
+                        party, today, 37.5, 127.0, buildingName);
+                ReflectionTestUtils.setField(exercise, "startTime", LocalTime.MIN);
+                ReflectionTestUtils.setField(exercise, "endTime", endTime);
+                return exerciseRepository.save(exercise);
             }
 
             @Test

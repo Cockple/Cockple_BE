@@ -177,6 +177,28 @@ class ExerciseParticipationCommandServiceTest {
             }
 
             @Test
+            @DisplayName("진행 중인 운동에 신청하면 게임판 명단 변경 이벤트를 발행한다")
+            void joinOngoingExercise_publishesRosterChanged() {
+                Exercise ongoingExercise = ExerciseFixture.createOngoingExercise(party, true, false);
+                ReflectionTestUtils.setField(ongoingExercise, "id", 300L);
+                ReflectionTestUtils.setField(ongoingExercise.getGameBoard(), "id", 3000L);
+                Member participant = MemberFixture.createMember("참여자", Gender.MALE, Level.B, 2001L, LocalDate.of(2000, 1, 1));
+                ReflectionTestUtils.setField(participant, "id", 2L);
+
+                given(exerciseReader.findByIdWithPartyLevelsOrThrow(ongoingExercise.getId()))
+                        .willReturn(ongoingExercise);
+                given(memberLookupService.findByIdOrThrow(participant.getId())).willReturn(participant);
+                given(memberPartyRepository.existsByPartyAndMember(party, participant)).willReturn(true);
+                given(exerciseParticipationRepository.saveAndFlush(any(ExerciseParticipation.class)))
+                        .willAnswer(invocation -> invocation.getArgument(0));
+
+                exerciseParticipationCommandService.joinExercise(ongoingExercise.getId(), participant.getId());
+
+                then(eventPublisher).should().publishEvent(
+                        GameBoardMembersChangedEvent.membersOnly(3000L, participant.getId()));
+            }
+
+            @Test
             @DisplayName("외부 참여자가 outsideGuestAccept=true 운동 신청하면 Response를 반환한다")
             void outsideMember_joinExercise_success() {
                 // given
@@ -265,24 +287,24 @@ class ExerciseParticipationCommandServiceTest {
             }
 
             @Test
-            @DisplayName("이미 시작된 운동이면 ExerciseException(EXERCISE_ALREADY_STARTED_PARTICIPATION)을 던진다")
-            void alreadyStarted_throwsException() {
-                Exercise startedExercise = ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
+            @DisplayName("이미 종료된 운동이면 ExerciseException(EXERCISE_ALREADY_ENDED_PARTICIPATION)을 던진다")
+            void alreadyEnded_throwsException() {
+                Exercise endedExercise = ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
                         LocalTime.of(12, 0), true, false);
-                ReflectionTestUtils.setField(startedExercise, "id", 200L);
+                ReflectionTestUtils.setField(endedExercise, "id", 200L);
 
                 Member participant = MemberFixture.createMember("참여자", Gender.MALE, Level.B, 2001L);
                 ReflectionTestUtils.setField(participant, "id", 2L);
 
-                given(exerciseReader.findByIdWithPartyLevelsOrThrow(startedExercise.getId()))
-                        .willReturn(startedExercise);
+                given(exerciseReader.findByIdWithPartyLevelsOrThrow(endedExercise.getId()))
+                        .willReturn(endedExercise);
                 given(memberLookupService.findByIdOrThrow(participant.getId())).willReturn(participant);
 
                 assertThatThrownBy(() ->
-                        exerciseParticipationCommandService.joinExercise(startedExercise.getId(), participant.getId()))
+                        exerciseParticipationCommandService.joinExercise(endedExercise.getId(), participant.getId()))
                         .isInstanceOf(ExerciseException.class)
                         .satisfies(e -> assertThat(((ExerciseException) e).getCode())
-                                .isEqualTo(ExerciseErrorCode.EXERCISE_ALREADY_STARTED_PARTICIPATION));
+                                .isEqualTo(ExerciseErrorCode.EXERCISE_ALREADY_ENDED_PARTICIPATION));
             }
 
             @Test

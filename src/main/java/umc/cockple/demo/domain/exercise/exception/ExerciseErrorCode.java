@@ -38,8 +38,8 @@ public enum ExerciseErrorCode implements BaseErrorCode {
     GAME_HOST_MANAGEMENT_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "EXERCISE306", "게임 진행자를 관리할 권한이 없습니다."),
 
     PAST_TIME_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "EXERCISE401", "운동 시간은 과거로 할 수 없습니다."),
-    EXERCISE_ALREADY_STARTED_PARTICIPATION(HttpStatus.BAD_REQUEST, "EXERCISE402", "이미 시작된 운동에는 참여할 수 없습니다."),
-    EXERCISE_ALREADY_STARTED_INVITATION(HttpStatus.BAD_REQUEST, "EXERCISE403", "이미 시작된 운동에는 초대할 수 없습니다."),
+    EXERCISE_ALREADY_ENDED_PARTICIPATION(HttpStatus.BAD_REQUEST, "EXERCISE402", "이미 종료된 운동에는 참여할 수 없습니다."),
+    EXERCISE_ALREADY_ENDED_INVITATION(HttpStatus.BAD_REQUEST, "EXERCISE403", "이미 종료된 운동에는 초대할 수 없습니다."),
     EXERCISE_ALREADY_STARTED_CANCEL(HttpStatus.BAD_REQUEST, "EXERCISE404", "이미 시작된 운동에는 취소할 수 없습니다."),
     EXERCISE_ALREADY_STARTED_UPDATE(HttpStatus.BAD_REQUEST, "EXERCISE405", "이미 시작된 운동은 수정할 수 없습니다."),
     ALREADY_JOINED_EXERCISE(HttpStatus.BAD_REQUEST, "EXERCISE406", "이미 참여 신청한 운동입니다."),

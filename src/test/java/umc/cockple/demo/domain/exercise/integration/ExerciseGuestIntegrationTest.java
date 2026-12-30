@@ -155,23 +155,40 @@ class ExerciseGuestIntegrationTest extends IntegrationTestBase {
             }
 
             @Test
-            @DisplayName("400 - 이미 시작된 운동이면 에러를 반환한다")
-            void alreadyStarted() throws Exception {
+            @DisplayName("200 - 진행 중인 운동이면 게스트를 초대할 수 있다")
+            void ongoingExercise() throws Exception {
                 SecurityContextHelper.setAuthentication(normalMember.getId(), normalMember.getNickname());
 
-                Exercise startedExercise = exerciseRepository.save(
+                Exercise ongoingExercise = exerciseRepository.save(
+                        ExerciseFixture.createOngoingExercise(party, true, false));
+
+                ExerciseGuestInviteDTO.Request request = new ExerciseGuestInviteDTO.Request(
+                        "테스트게스트", "남성", "B조");
+
+                mockMvc.perform(post("/api/exercises/{exerciseId}/guests", ongoingExercise.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)))
+                        .andExpect(status().isCreated());
+            }
+
+            @Test
+            @DisplayName("400 - 이미 종료된 운동이면 에러를 반환한다")
+            void alreadyEnded() throws Exception {
+                SecurityContextHelper.setAuthentication(normalMember.getId(), normalMember.getNickname());
+
+                Exercise endedExercise = exerciseRepository.save(
                         ExerciseFixture.createExercise(party, LocalDate.of(2000, 1, 1),
                                 LocalTime.of(12, 0), true, false));
 
                 ExerciseGuestInviteDTO.Request request = new ExerciseGuestInviteDTO.Request(
                         "테스트게스트", "남성", "B조");
 
-                mockMvc.perform(post("/api/exercises/{exerciseId}/guests", startedExercise.getId())
+                mockMvc.perform(post("/api/exercises/{exerciseId}/guests", endedExercise.getId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                         .andExpect(status().isBadRequest())
-                        .andExpect(jsonPath("$.code").value(ExerciseErrorCode.EXERCISE_ALREADY_STARTED_INVITATION.getCode()))
-                        .andExpect(jsonPath("$.message").value(ExerciseErrorCode.EXERCISE_ALREADY_STARTED_INVITATION.getMessage()));
+                        .andExpect(jsonPath("$.code").value(ExerciseErrorCode.EXERCISE_ALREADY_ENDED_INVITATION.getCode()))
+                        .andExpect(jsonPath("$.message").value(ExerciseErrorCode.EXERCISE_ALREADY_ENDED_INVITATION.getMessage()));
             }
 
             @Test
