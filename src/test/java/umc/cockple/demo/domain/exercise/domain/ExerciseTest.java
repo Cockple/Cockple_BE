@@ -14,6 +14,7 @@ import umc.cockple.demo.support.fixture.MemberFixture;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,7 +70,7 @@ class ExerciseTest {
         @Test
         @DisplayName("오늘 이미 끝난 운동은 종료되었다")
         void exerciseEndedTodayIsEnded() {
-            Exercise exercise = exerciseAt(LocalDate.now(), LocalTime.MIN, LocalTime.MIN);
+            Exercise exercise = exerciseAt(todayInKorea(), LocalTime.MIN, LocalTime.MIN);
 
             assertThat(exercise.isAlreadyEnded()).isTrue();
         }
@@ -77,7 +78,7 @@ class ExerciseTest {
         @Test
         @DisplayName("종료 시간이 없으면 시작 시간을 종료 시간으로 본다")
         void nullEndTimeFallsBackToStartTime() {
-            Exercise exercise = exerciseAt(LocalDate.now(), LocalTime.MIN, null);
+            Exercise exercise = exerciseAt(todayInKorea(), LocalTime.MIN, null);
 
             assertThat(exercise.isAlreadyEnded()).isTrue();
         }
@@ -85,9 +86,13 @@ class ExerciseTest {
         @Test
         @DisplayName("아직 시작하지 않은 운동은 종료되지 않았다")
         void futureExerciseIsNotEnded() {
-            Exercise exercise = exerciseAt(LocalDate.now().plusDays(1), LocalTime.MIN, null);
+            Exercise exercise = exerciseAt(todayInKorea().plusDays(1), LocalTime.MIN, null);
 
             assertThat(exercise.isAlreadyEnded()).isFalse();
+        }
+
+        private LocalDate todayInKorea() {
+            return LocalDate.now(ZoneId.of("Asia/Seoul"));
         }
 
         private Exercise exerciseAt(LocalDate date, LocalTime startTime, LocalTime endTime) {

@@ -31,6 +31,7 @@ Exercise is the densest feature slice: scheduling, guests, participation, waitin
 ## CONVENTIONS
 - Time/date/location validation is centralized and reused through service methods and error codes.
 - Join and guest invite are allowed until the end time (`isAlreadyEnded`); cancel and update are blocked from the start time (`isAlreadyStarted`).
+- Exercise date and time are Korea local time. Compare them with `ExerciseClock.now()`, not `LocalDateTime.now()` (the server JVM runs in UTC).
 - Participation logic distinguishes confirmed participants from waiting members/guests.
 - Guest invitation rules depend on both party membership and exercise flags.
 - Any command path that changes the participant count or the game board roster (join, guest invite, the three cancel flows, `updateExercise` capacity change) must take the exercise row lock first: call `ExerciseReader.findByIdForUpdateOrThrow` as the first read of the transaction. Reading anything earlier in the same transaction can pin a stale snapshot and defeat the lock.

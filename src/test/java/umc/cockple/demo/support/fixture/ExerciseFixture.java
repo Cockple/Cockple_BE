@@ -6,6 +6,7 @@ import umc.cockple.demo.domain.party.domain.Party;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 public class ExerciseFixture {
 
@@ -62,7 +63,7 @@ public class ExerciseFixture {
                                                  boolean outsideGuestAccept) {
         return Exercise.builder()
                 .party(party)
-                .date(LocalDate.now())
+                .date(LocalDate.now(ZoneId.of("Asia/Seoul")))
                 .startTime(LocalTime.MIN)
                 .endTime(LocalTime.of(23, 59, 59))
                 .maxCapacity(10)
