@@ -99,7 +99,7 @@ public class ExerciseLifecycleCommandService {
             ExerciseUpdateAddressCommand addressCommand) {
         log.info("운동 업데이트 시작 - exerciseId: {}, memberId: {}", exerciseId, memberId);
 
-        Exercise exercise = exerciseReader.findByIdOrThrow(exerciseId);
+        Exercise exercise = exerciseReader.findByIdForUpdateOrThrow(exerciseId);
         Member member = memberLookupService.findByIdOrThrow(memberId);
 
         exerciseValidator.validateUpdateExercise(exercise, member, updateCommand);
@@ -113,7 +113,7 @@ public class ExerciseLifecycleCommandService {
 
         exerciseRepository.flush();
 
-        waitingPromotionService.notifyNewlyConfirmed(exercise, previouslyWaiting);
+        waitingPromotionService.promoteNewlyConfirmed(exercise, previouslyWaiting, memberId);
 
         Party party = exercise.getParty();
         eventPublisher.publishEvent(ExerciseUpdatedEvent.updated(

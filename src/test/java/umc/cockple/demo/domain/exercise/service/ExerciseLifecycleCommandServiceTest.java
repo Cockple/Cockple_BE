@@ -28,10 +28,12 @@ import umc.cockple.demo.domain.exercise.service.command.model.ExerciseUpdateComm
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCreateResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseDeleteResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseUpdateResult;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
 import umc.cockple.demo.domain.member.service.query.lookup.MemberLookupService;
 import umc.cockple.demo.domain.party.service.query.lookup.PartyLookupService;
+import umc.cockple.demo.domain.game.events.GameBoardMembersChangedEvent;
 import umc.cockple.demo.domain.member.domain.Member;
 import umc.cockple.demo.domain.exercise.repository.ExerciseParticipationRepository;
 import umc.cockple.demo.domain.member.repository.MemberPartyRepository;
@@ -86,7 +88,10 @@ class ExerciseLifecycleCommandServiceTest {
                 partyLookupService,
                 eventPublisher,
                 exerciseValidator,
-                new ExerciseWaitingPromotionService(new ExerciseParticipantPositionCalculator(), eventPublisher));
+                new ExerciseWaitingPromotionService(
+                        new ExerciseParticipantPositionCalculator(),
+                        eventPublisher,
+                        new GameBoardRosterEventPublisher(eventPublisher)));
 
         manager = MemberFixture.createMember("모임장", Gender.MALE, Level.A, 1001L);
         ReflectionTestUtils.setField(manager, "id", 1L);
@@ -410,7 +415,7 @@ class ExerciseLifecycleCommandServiceTest {
                     .build();
             ReflectionTestUtils.setField(exercise, "id", 100L);
             exercise.setParty(party);
-            lenient().when(exerciseReader.findByIdOrThrow(exercise.getId())).thenReturn(exercise);
+            lenient().when(exerciseReader.findByIdForUpdateOrThrow(exercise.getId())).thenReturn(exercise);
 
             validCommand = ExerciseUpdateCommand.builder()
                     .date(LocalDate.of(2099, 12, 31))
@@ -473,6 +478,37 @@ class ExerciseLifecycleCommandServiceTest {
                     assertThat(memberEvent.recipientMemberIds()).containsExactly(30L);
                     assertThat(memberEvent.subjectMemberId()).isEqualTo(30L);
                     assertThat(memberEvent.guestName()).isNull();
+                }
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = {2, 3})
+            @DisplayName("정원 증가로 승격자가 생겼을 때만 게임판 명단 변경 이벤트를 발행한다")
+            void capacityChangePublishesRosterEventOnlyWhenPromoted(int capacity) {
+                ReflectionTestUtils.setField(exercise, "maxCapacity", 2);
+                var first = exercise.addParticipation(manager, ExerciseMemberShipStatus.PARTY_MEMBER);
+                ReflectionTestUtils.setField(first, "createdAt", LocalDate.of(2099, 1, 1).atStartOfDay());
+                Member second = MemberFixture.createMember("확정 회원", Gender.MALE, Level.B, 2001L);
+                ReflectionTestUtils.setField(second, "id", 20L);
+                var secondParticipation = exercise.addParticipation(second, ExerciseMemberShipStatus.PARTY_MEMBER);
+                ReflectionTestUtils.setField(secondParticipation, "createdAt", LocalDate.of(2099, 1, 2).atStartOfDay());
+                Member waiting = MemberFixture.createMember("대기 회원", Gender.MALE, Level.B, 2002L);
+                ReflectionTestUtils.setField(waiting, "id", 30L);
+                var waitingParticipation = exercise.addParticipation(waiting, ExerciseMemberShipStatus.PARTY_MEMBER);
+                ReflectionTestUtils.setField(waitingParticipation, "createdAt", LocalDate.of(2099, 1, 3).atStartOfDay());
+                ExerciseUpdateCommand command = ExerciseUpdateCommand.builder()
+                        .maxCapacity(capacity)
+                        .build();
+
+                exerciseLifecycleCommandService.updateExercise(
+                        exercise.getId(), manager.getId(), command, validAddressCommand);
+
+                int expectedRosterEvents = capacity > 2 ? 1 : 0;
+                ArgumentCaptor<GameBoardMembersChangedEvent> captor =
+                        ArgumentCaptor.forClass(GameBoardMembersChangedEvent.class);
+                then(eventPublisher).should(times(expectedRosterEvents)).publishEvent(captor.capture());
+                if (expectedRosterEvents > 0) {
+                    assertThat(captor.getValue().actorMemberId()).isEqualTo(manager.getId());
                 }
             }
 
@@ -599,7 +635,7 @@ class ExerciseLifecycleCommandServiceTest {
                         .build();
                 ReflectionTestUtils.setField(startedExercise, "id", 200L);
                 startedExercise.setParty(party);
-                given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+                given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
 
                 assertThatThrownBy(() ->
                         exerciseLifecycleCommandService.updateExercise(

@@ -1,8 +1,10 @@
 package umc.cockple.demo.domain.exercise.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +21,14 @@ import java.util.Optional;
 public interface ExerciseRepository extends JpaRepository<Exercise, Long>, ExerciseRepositoryCustom {
 
     Optional<Exercise> findByGameBoardId(Long gameBoardId);
+
+    /**
+     * 참여자 수나 게임판 명단을 바꾸는 경로가 운동 단위로 직렬화되도록 운동 행에 쓰기 락을 건다.
+     * 모임과 레벨 행까지 잠기지 않도록 조인 페치는 붙이지 않는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Exercise e where e.id = :exerciseId")
+    Optional<Exercise> findByIdForUpdate(@Param("exerciseId") Long exerciseId);
 
     @Modifying(flushAutomatically = true)
     @Query(value = """

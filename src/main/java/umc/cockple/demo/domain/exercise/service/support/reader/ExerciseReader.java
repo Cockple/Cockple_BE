@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import umc.cockple.demo.domain.exercise.domain.Exercise;
 import umc.cockple.demo.domain.exercise.repository.support.ExerciseRecommendationSearchCondition;
@@ -28,6 +29,16 @@ public class ExerciseReader {
 
     public Exercise findByIdOrThrow(Long exerciseId) {
         return exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new ExerciseException(ExerciseErrorCode.EXERCISE_NOT_FOUND));
+    }
+
+    /**
+     * 운동 행에 쓰기 락을 걸고 조회한다. 락은 바깥 쓰기 트랜잭션이 끝날 때까지 유지되어야 하고,
+     * 같은 트랜잭션의 다른 읽기보다 먼저 호출해야 이전 커밋 결과를 볼 수 있다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Exercise findByIdForUpdateOrThrow(Long exerciseId) {
+        return exerciseRepository.findByIdForUpdate(exerciseId)
                 .orElseThrow(() -> new ExerciseException(ExerciseErrorCode.EXERCISE_NOT_FOUND));
     }
 

@@ -29,6 +29,7 @@ import umc.cockple.demo.domain.exercise.service.command.ExerciseParticipationCom
 import umc.cockple.demo.domain.exercise.service.command.model.ExerciseCancelByManagerCommand;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseCancelResult;
 import umc.cockple.demo.domain.exercise.service.command.result.ExerciseJoinResult;
+import umc.cockple.demo.domain.exercise.service.support.publisher.GameBoardRosterEventPublisher;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseParticipationReader;
 import umc.cockple.demo.domain.exercise.service.support.reader.ExerciseReader;
 import umc.cockple.demo.domain.exercise.service.support.calculator.ExerciseParticipantPositionCalculator;
@@ -98,11 +99,13 @@ class ExerciseParticipationCommandServiceTest {
                 memberLookupService,
                 memberPartyLookupService,
                 eventPublisher,
+                new GameBoardRosterEventPublisher(eventPublisher),
                 exerciseValidator,
                 new ExerciseGameAssignmentValidator(gamePlayerRepository),
                 new ExerciseWaitingPromotionService(
                         new ExerciseParticipantPositionCalculator(),
-                        eventPublisher));
+                        eventPublisher,
+                        new GameBoardRosterEventPublisher(eventPublisher)));
 
         manager = MemberFixture.createMember("모임장", Gender.MALE, Level.A, 1001L);
         ReflectionTestUtils.setField(manager, "id", 1L);
@@ -116,7 +119,7 @@ class ExerciseParticipationCommandServiceTest {
         ReflectionTestUtils.setField(exercise, "id", 100L);
         ReflectionTestUtils.setField(exercise.getGameBoard(), "id", 1000L);
 
-        lenient().when(exerciseReader.findByIdOrThrow(exercise.getId())).thenReturn(exercise);
+        lenient().when(exerciseReader.findByIdForUpdateOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(exerciseReader.findByIdWithPartyLevelsOrThrow(exercise.getId())).thenReturn(exercise);
         lenient().when(memberLookupService.findByIdOrThrow(manager.getId())).thenReturn(manager);
     }
@@ -390,7 +393,7 @@ class ExerciseParticipationCommandServiceTest {
                 ExerciseParticipation exerciseParticipation = MemberFixture.createExerciseParticipation(participant, startedExercise);
                 ReflectionTestUtils.setField(exerciseParticipation, "id", 50L);
 
-                given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+                given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
                 given(memberLookupService.findByIdOrThrow(participant.getId())).willReturn(participant);
                 given(exerciseParticipationReader.findExerciseParticipationOrThrow(startedExercise, participant))
                         .willReturn(exerciseParticipation);
@@ -478,6 +481,9 @@ class ExerciseParticipationCommandServiceTest {
                 assertThat(response.memberName()).isEqualTo(participant.getMemberName());
                 then(exerciseParticipationRepository).should().delete(exerciseParticipation);
                 assertThat(exercise.getGameBoard().getGameBoardMembers()).isEmpty();
+                then(eventPublisher).should().publishEvent(
+                        GameBoardMembersChangedEvent.membersOnly(
+                                exercise.getGameBoard().getId(), manager.getId()));
             }
 
             @Test
@@ -533,6 +539,9 @@ class ExerciseParticipationCommandServiceTest {
                 assertThat(response.memberName()).isEqualTo("게스트");
                 then(guestRepository).should().delete(guest);
                 assertThat(exercise.getGameBoard().getGameBoardMembers()).isEmpty();
+                then(eventPublisher).should().publishEvent(
+                        GameBoardMembersChangedEvent.membersOnly(
+                                exercise.getGameBoard().getId(), manager.getId()));
             }
         }
 
@@ -570,7 +579,7 @@ class ExerciseParticipationCommandServiceTest {
                 ReflectionTestUtils.setField(startedExercise, "id", 200L);
 
                 ExerciseCancelByManagerCommand request = new ExerciseCancelByManagerCommand(false);
-                given(exerciseReader.findByIdOrThrow(startedExercise.getId())).willReturn(startedExercise);
+                given(exerciseReader.findByIdForUpdateOrThrow(startedExercise.getId())).willReturn(startedExercise);
 
                 assertThatThrownBy(() ->
                         exerciseParticipationCommandService.cancelParticipationByManager(
